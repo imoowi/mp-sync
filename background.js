@@ -18,10 +18,28 @@ import xueqiu from './adapters/xueqiu.js';
 import woshipm from './adapters/woshipm.js';
 import douyin from './adapters/douyin.js';
 
+import cnblogs from './adapters/cnblogs.js';
+import tencentcloud from './adapters/tencentcloud.js';
+import aliyun from './adapters/aliyun.js';
+import huaweicloud from './adapters/huaweicloud.js';
+import infoq from './adapters/infoq.js';
+import weibo from './adapters/weibo.js';
+import zsxq from './adapters/zsxq.js';
+import netease from './adapters/netease.js';
+import dayu from './adapters/dayu.js';
+import qie from './adapters/qie.js';
+import yidian from './adapters/yidian.js';
+import devto from './adapters/devto.js';
+import hashnode from './adapters/hashnode.js';
+import notion from './adapters/notion.js';
+import yuque from './adapters/yuque.js';
+import medium from './adapters/medium.js';
+
 const adapters = Object.fromEntries(
   [wechat, juejin, csdn, zhihu, xiaohongshu, segmentfault, oschina, cto51,
     toutiao, baijiahao, jianshu, douban, meipian, jike,
-    bilibili, sohu, xueqiu, woshipm, douyin]
+    bilibili, sohu, xueqiu, woshipm, douyin,
+    cnblogs, tencentcloud, aliyun, huaweicloud, infoq, weibo, zsxq, netease, dayu, qie, yidian, devto, hashnode, notion, yuque, medium]
     .map((a) => [a.id, a]));
 
 // 扩展后台发出的请求 Origin 为 chrome-extension://，部分平台（如掘金）会返回 403，
@@ -49,6 +67,10 @@ const SPOOF = [
   ['mp.sohu.com', 'https://mp.sohu.com'],
   ['mp.xueqiu.com', 'https://mp.xueqiu.com'],
   ['www.woshipm.com', 'https://www.woshipm.com'],
+  ['account.infoq.cn', 'https://xie.infoq.cn'],
+  ['hashnode.com', 'https://hashnode.com'],
+  ['app.notion.com', 'https://app.notion.com'],
+  ['medium.com', 'https://medium.com'],
 ];
 
 chrome.runtime.onInstalled.addListener(setupRules);
@@ -75,9 +97,26 @@ async function setupRules() {
 }
 setupRules();
 
+async function cleanupRemovedPlatforms() {
+  const { platformConfig, selected } = await chrome.storage.local.get(['platformConfig', 'selected']);
+  const removed = new Set(['wordpress', 'ghost', 'channels']);
+  let changed = false;
+  if (platformConfig && [...removed].some((id) => id in platformConfig)) {
+    for (const id of removed) delete platformConfig[id];
+    changed = true;
+  }
+  const nextSelected = Array.isArray(selected) ? selected.filter((id) => !removed.has(id)) : selected;
+  if (Array.isArray(selected) && nextSelected.length !== selected.length) changed = true;
+  if (changed) await chrome.storage.local.set({ platformConfig, selected: nextSelected });
+  await chrome.storage.local.remove('visiblePlatforms').catch(() => {});
+}
+cleanupRemovedPlatforms();
+
 const handlers = {
   async platforms() {
-    return Object.values(adapters).map(({ id, name, home }) => ({ id, name, home }));
+    return Object.values(adapters)
+      .filter(({ hidden }) => !hidden)
+      .map(({ id, name, home }) => ({ id, name, home }));
   },
 
   async checkLogin({ id }) {
@@ -93,7 +132,15 @@ const handlers = {
       return { ok: true, ...(await adapters[id].publish(article, prev)) };
     } catch (e) {
       console.error(`[${id}]`, e);
-      return { ok: false, error: e.message, notLoggedIn: !!e.notLoggedIn };
+      return { ok: false, error: e.message, notLoggedIn: !!e.notLoggedIn, notConfigured: !!e.notConfigured };
+    }
+  },
+  async openDraft({ id, prev }) {
+    try {
+      if (!adapters[id]?.openDraft) throw new Error('该平台不支持草稿回跳');
+      return { ok: true, ...(await adapters[id].openDraft(prev || {})) };
+    } catch (e) {
+      return { ok: false, error: e.message };
     }
   },
 };

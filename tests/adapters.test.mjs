@@ -5,6 +5,7 @@ import douyin from '../adapters/douyin.js';
 
 function mockChrome() {
   const created = [];
+  const fillOptions = [];
   let tabUrl = 'https://probe.example/';
   let calls = 0;
   globalThis.chrome = {
@@ -15,7 +16,8 @@ function mockChrome() {
       onUpdated: { addListener() {}, removeListener() {} },
     },
     scripting: {
-      executeScript: async () => {
+      executeScript: async ({ func, args }) => {
+        if (func.name === 'fill') fillOptions.push(args[0]);
         if (calls++ === 0) {
           tabUrl = 'https://creator.douyin.com/creator-micro/content/upload?default-tab=5';
           return [{ result: { filled: true, steps: ['已填正文'] } }];
@@ -25,6 +27,7 @@ function mockChrome() {
       },
     },
   };
+  created.fillOptions = fillOptions;
   return created;
 }
 
@@ -35,6 +38,10 @@ test('抖音：有 2 张以上图片走「图文」，没有配图自动改走�
   });
   assert.match(created[0], /default-tab=3/, '有图时应打开发布图文');
   assert.match(withImages.note, /抖音图文/);
+  assert.match(withImages.note, /未保存草稿/);
+  assert.equal(withImages.filledOnly, true);
+  assert.equal(created.fillOptions[0].saveSrc, '', '图文发布页不应触发保存草稿');
+  assert.match(withImages.url, /default-tab=3/, '应保留在发布图文页面');
 
   created = mockChrome();
   const noImages = await douyin.publish({ title: '每日一Go-MySQL-17', html: '<p>正文</p>', images: [] });

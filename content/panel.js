@@ -4,6 +4,7 @@
   window.__mpSyncPanel = true;
 
   const host = document.createElement('div');
+  const version = 'v' + chrome.runtime.getManifest().version;
   host.style.cssText = 'all:initial;position:fixed;top:80px;right:20px;z-index:2147483647;';
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
@@ -13,6 +14,7 @@
       .bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px;
         background: #07c160; color: #fff; cursor: move; user-select: none; }
       .bar b { font-size: 13px; }
+      .bar .version { font-size: 11px; font-weight: 400; opacity: .82; }
       .bar button { all: unset; cursor: pointer; padding: 0 6px; font-size: 16px; line-height: 20px; }
       iframe { display: block; width: 364px; height: 120px; border: 0; }
       .mini { display: none; width: 44px; height: 44px; border-radius: 50%; background: #07c160; color: #fff;
@@ -22,7 +24,7 @@
       :host([data-collapsed]) .mini { display: flex; }
     </style>
     <div class="panel">
-      <div class="bar"><b>公众号文章同步助手</b><span><button class="min" title="缩小为小圆钮">×</button></span></div>
+      <div class="bar"><b>公众号文章同步助手 <span class="version">${version}</span></b><span><button class="min" title="缩小为小圆钮">×</button></span></div>
       <iframe src="${chrome.runtime.getURL('popup/popup.html')}?embed=1"></iframe>
     </div>
     <div class="mini" title="展开 公众号文章同步助手">同步</div>`;

@@ -1,6 +1,6 @@
 {
   "name": "mp-sync",
-  "version": "0.2.3",
+  "version": "0.2.5",
   "private": true,
   "type": "module",
   "description": "把微信公众号文章保存为掘金、CSDN、知乎、小红书等平台草稿的 Chromium 浏览器扩展",

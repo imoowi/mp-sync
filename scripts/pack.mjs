@@ -8,7 +8,7 @@ import { deflateRawSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const INCLUDE = ['manifest.json', 'background.js', 'adapters', 'content', 'lib', 'popup', 'icons'];
+const INCLUDE = ['manifest.json', 'background.js', 'adapters', 'content', 'lib', 'popup', 'options', 'icons'];
 
 // 1. 自检
 if (!process.argv.includes('--skip-test')) {

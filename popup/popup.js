@@ -1,9 +1,16 @@
 import { html2md } from '../lib/html2md.js';
 import { md2html } from '../lib/md2html.js';
+import { bumpUsage, movePlatformRelative, orderPlatforms, usageFromDrafts } from '../lib/platform-order.js';
 
 const $ = (s) => document.querySelector(s);
+$('#app-version').textContent = 'v' + chrome.runtime.getManifest().version;
 const send = (msg) => chrome.runtime.sendMessage(msg);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const availabilityLabel = (value) => {
+  if (/入驻资料.*审核|账号.*审核/.test(value)) return '账号审核中';
+  if (/写文章功能暂未开通/.test(value)) return '写文章未开通';
+  return value;
+};
 
 // 各平台官网
 const SITES = {
@@ -26,10 +33,29 @@ const SITES = {
   xueqiu: 'https://mp.xueqiu.com/writeV2',
   woshipm: 'https://www.woshipm.com/writing',
   douyin: 'https://creator.douyin.com/',
+  cnblogs: 'https://i.cnblogs.com/',
+  tencentcloud: 'https://cloud.tencent.com/developer',
+  aliyun: 'https://developer.aliyun.com/',
+  huaweicloud: 'https://bbs.huaweicloud.com/',
+  infoq: 'https://xie.infoq.cn/',
+  weibo: 'https://weibo.com/',
+  zsxq: 'https://wx.zsxq.com/',
+  netease: 'https://mp.163.com/',
+  dayu: 'https://mp.dayu.com/',
+  qie: 'https://om.qq.com/',
+  yidian: 'https://mp.yidianzixun.com/',
+  devto: 'https://dev.to/',
+  hashnode: 'https://hashnode.com/',
+  notion: 'https://www.notion.so/',
+  yuque: 'https://www.yuque.com/',
+  medium: 'https://medium.com/',
 };
 
 let article = null;
 let platforms = [];
+let platformUsage = {};
+let usageChain = Promise.resolve();
+let dragState = null;
 
 // 两种模式：公众号页面板只负责读取文章并进入编辑；编辑页内嵌的同步面板（mode=sync）负责选择平台并同步
 const params = new URLSearchParams(location.search);
@@ -123,10 +149,19 @@ $('#article').addEventListener('click', async (e) => {
 });
 
 async function loadPlatforms() {
-  platforms = await send({ type: 'platforms' });
-  const { selected = platforms.map((p) => p.id) } = await chrome.storage.local.get('selected');
+  const available = await send({ type: 'platforms' });
+  const prefs = await chrome.storage.local.get(['selected', 'platformUsage', 'platformOrder']);
+  if (prefs.platformUsage && typeof prefs.platformUsage === 'object') {
+    platformUsage = prefs.platformUsage;
+  } else {
+    platformUsage = usageFromDrafts(await chrome.storage.local.get(null));
+    await chrome.storage.local.set({ platformUsage });
+  }
+  platforms = orderPlatforms(available, platformUsage, prefs.platformOrder);
+  const { selected = platforms.map((p) => p.id) } = prefs;
   $('#platforms').innerHTML = platforms.map((p) => `
-    <li data-id="${p.id}">
+    <li data-id="${p.id}" draggable="true" aria-label="拖动调整 ${esc(p.name)} 的顺序">
+      <span class="drag-handle" title="拖动排序" aria-hidden="true">⋮⋮</span>
       <label><input type="checkbox" value="${p.id}" ${selected.includes(p.id) ? 'checked' : ''} /> ${p.name}</label>
       <a class="site" href="${SITES[p.id]}" target="_blank" title="${SITES[p.id]}">官网↗</a>
       <span class="state">检测登录…</span>
@@ -139,21 +174,61 @@ async function loadPlatforms() {
       const li = document.querySelector(`li[data-id="${p.id}"]`);
       li.title = user.debug;
       if (user.needSpace) {
-        li.insertAdjacentHTML('afterend', `<li class="space-row">
+        li.insertAdjacentHTML('afterend', `<li class="space-row" data-row-for="${p.id}">
           <input id="space-${p.id}" placeholder="粘贴个人主页地址，如 https://my.oschina.net/u/123" style="flex:1;font-size:12px;padding:3px" />
           <button data-save="${p.id}" style="width:auto;padding:3px 8px;font-size:12px">保存</button></li>`);
       }
       user = null;
     }
-    setState(p.id, user
-      ? `<span title="${esc(user.name)}">${esc(user.name)}</span>`
+    const availability = user?.availability ? availabilityLabel(user.availability) : '';
+    const authenticated = !!user && !user.needsConfig && !user.loginUnknown;
+    const stateText = authenticated ? '已登录' : user?.name;
+    const stateTitle = authenticated
+      ? user.availability || ''
+      : [user?.name, user?.accountName, user?.availability].filter(Boolean).join('；');
+    setState(p.id, (p.id === 'devto' && !user) || user?.needsConfig
+      ? `<a href="#" data-config="${p.id}">${esc(user?.name || (p.id === 'hashnode' ? '配置博客 ID' : '配置 API Key'))}</a>`
+      : user
+      ? `<span title="${esc(stateTitle)}">${esc(stateText)}</span>${availability ? `<span title="${esc(user.availability)}"> · ${esc(availability)}</span>` : ''}`
       : `<a href="${p.home}" target="_blank">未登录，去登录</a>`, user ? '' : 'fail');
     // 已登录且之前同步过：直接显示上次的草稿链接
-    const last = user && syncedResults[p.id] && fixUrl(p.id, prevOf(p.id));
+    const last = user && !user.needsConfig && !user.loginUnknown && !user.availability && syncedResults[p.id] && fixUrl(p.id, prevOf(p.id));
     if (last) showResult(p.id, last);
   });
   syncAllBox();
-  updateButton(); // 文章可能先于平台列表加载完，这里按已勾选平台再刷新一次按钮
+  updateButton();
+}
+
+function recordPlatformUsage(id) {
+  usageChain = usageChain.catch(() => {}).then(async () => {
+    try {
+      const { platformUsage: latest = {} } = await chrome.storage.local.get('platformUsage');
+      platformUsage = bumpUsage(latest, id);
+      await chrome.storage.local.set({ platformUsage });
+    } catch { /* 排序记录失败不能影响平台同步结果 */ }
+  });
+  return usageChain;
+}
+
+function reorderPlatformRows() {
+  const list = $('#platforms');
+  for (const p of platforms) {
+    const row = list.querySelector(`li[data-id="${p.id}"]`);
+    const companion = list.querySelector(`li[data-row-for="${p.id}"]`);
+    if (row) list.append(row);
+    if (companion) list.append(companion);
+  }
+}
+
+function clearDropMarks() {
+  document.querySelectorAll('#platforms .drag-over-before, #platforms .drag-over-after')
+    .forEach((row) => row.classList.remove('drag-over-before', 'drag-over-after'));
+}
+
+function clearDragState() {
+  clearDropMarks();
+  document.querySelectorAll('#platforms .dragging').forEach((row) => row.classList.remove('dragging'));
+  dragState = null;
 }
 
 // 上次同步结果，保存在 draft.synced[平台id] = { url, note, time }
@@ -168,6 +243,10 @@ function showResult(id, r) {
     setState(id, `<a href="${esc(r.url)}" data-tab="${r.tabId}" title="${esc(tip)}">✓ 已填写，去发布${warn}</a>`, 'ok');
     return;
   }
+  if (id === 'zsxq' && r.draftTitle) {
+    setState(id, `<a href="${esc(r.url)}" data-draft="${id}" title="${esc(tip)}">✓ 打开草稿${warn}</a>`, 'ok');
+    return;
+  }
   setState(id, `<a href="${esc(r.url)}" target="_blank" title="${esc(tip)}">✓ ${r.updated ? '已更新' : '打开草稿'}${warn}</a>`, 'ok');
 }
 
@@ -175,7 +254,7 @@ function showResult(id, r) {
 let saveChain = Promise.resolve();
 function saveResult(id, r) {
   syncedResults[id] = {
-    id: r.id || syncedResults[id]?.id, notebookId: r.notebookId, url: r.url, note: r.note || '', time: Date.now(),
+    id: r.id || syncedResults[id]?.id, notebookId: r.notebookId, draftTitle: r.draftTitle, url: r.url, note: r.note || '', time: Date.now(),
   };
   saveChain = saveChain.then(async () => {
     const draft = (await chrome.storage.local.get(draftKey))[draftKey] || {};
@@ -192,7 +271,7 @@ function setState(id, html, cls = '') {
 }
 
 function checked() {
-  return Array.from(document.querySelectorAll('#platforms input:checked')).map((i) => i.value);
+  return Array.from(document.querySelectorAll('#platforms input[type="checkbox"]:checked')).map((i) => i.value);
 }
 
 function syncAllBox() {
@@ -211,7 +290,7 @@ $('#platforms').addEventListener('change', () => {
 });
 
 $('#all').addEventListener('change', (e) => {
-  document.querySelectorAll('#platforms input').forEach((i) => (i.checked = e.target.checked));
+  document.querySelectorAll('#platforms input[type="checkbox"]').forEach((i) => (i.checked = e.target.checked));
   chrome.storage.local.set({ selected: checked() });
   updateButton();
 });
@@ -242,12 +321,15 @@ $('#sync').addEventListener('click', async () => {
     setState(id, prev?.id ? '更新草稿中…' : '同步中…');
     const r = await send({ type: 'publish', id, article, prev });
     if (r.ok) {
+      await recordPlatformUsage(id);
       showResult(id, { ...r, time: Date.now() });
       // 没有草稿的平台不保存记录：页面关闭后内容就没了，下次打开不应再显示链接
       if (!r.filledOnly) await saveResult(id, r);
     } else {
       const p = platforms.find((x) => x.id === id);
-      setState(id, r.notLoggedIn
+      setState(id, r.notConfigured
+        ? `<a href="#" data-config="${id}" title="${esc(r.error)}">配置 API Key / 令牌</a>`
+        : r.notLoggedIn
         ? `<a href="${p.home}" target="_blank">未登录，去登录</a>`
         : esc(r.error), 'fail');
     }
@@ -256,7 +338,56 @@ $('#sync').addEventListener('click', async () => {
   updateButton();
 });
 
-$('#platforms').addEventListener('click', (e) => {
+$('#platforms').addEventListener('dragstart', (e) => {
+  const row = e.target.closest('li[data-id]');
+  if (!row || e.target.closest('input, a, button')) {
+    e.preventDefault();
+    return;
+  }
+  dragState = {
+    id: row.dataset.id,
+    before: true,
+  };
+  row.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', row.dataset.id);
+});
+
+$('#platforms').addEventListener('dragover', (e) => {
+  const row = e.target.closest('li[data-id]');
+  if (!dragState || !row || row.dataset.id === dragState.id) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  clearDropMarks();
+  const rect = row.getBoundingClientRect();
+  dragState.before = e.clientY < rect.top + rect.height / 2;
+  row.classList.add(dragState.before ? 'drag-over-before' : 'drag-over-after');
+});
+
+$('#platforms').addEventListener('dragleave', (e) => {
+  const row = e.target.closest('li[data-id]');
+  if (row && !row.contains(e.relatedTarget)) row.classList.remove('drag-over-before', 'drag-over-after');
+});
+
+$('#platforms').addEventListener('drop', async (e) => {
+  const row = e.target.closest('li[data-id]');
+  if (!dragState || !row) return;
+  e.preventDefault();
+  const before = dragState.before;
+  platforms = movePlatformRelative(platforms, dragState.id, row.dataset.id, before);
+  reorderPlatformRows();
+  clearDragState();
+  await chrome.storage.local.set({ platformOrder: platforms.map((p) => p.id) }).catch(() => {});
+});
+
+$('#platforms').addEventListener('dragend', clearDragState);
+
+$('#platforms').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-config]')) {
+    e.preventDefault();
+    await chrome.runtime.openOptionsPage();
+    return;
+  }
   const save = e.target.closest('[data-save]');
   if (save) {
     const id = save.dataset.save;
@@ -273,6 +404,12 @@ $('#platforms').addEventListener('click', (e) => {
   const a = e.target.closest('a');
   if (a) {
     e.preventDefault();
+    if (a.dataset.draft) {
+      const id = a.dataset.draft;
+      const result = await send({ type: 'openDraft', id, prev: syncedResults[id] });
+      if (!result.ok) alert(result.error);
+      return;
+    }
     if (a.dataset.tab) {
       // 切回已填写内容的标签页；若已被关闭，提示重新同步
       const tabId = +a.dataset.tab;

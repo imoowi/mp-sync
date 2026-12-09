@@ -223,36 +223,27 @@ test('雪球：封面上传到雪球图床，并写入草稿 cover_pic', async (
   assert.match(r.note, /已转存 1 张图片/);
 });
 
-test('今日头条：配置独立封面上传入口', async () => {
+test('今日头条：不配置封面上传入口', async () => {
   let payload;
-  let saved = false;
-  globalThis.fetch = async (input) => {
-    if (String(input).startsWith('data:image/png;base64,')) return image();
-    throw new Error(`unexpected fetch ${input}`);
-  };
   globalThis.chrome = {
     tabs: {
       create: async ({ url }) => ({ id: 1, url }),
-      get: async () => ({
-        id: 1,
-        url: saved
-          ? 'https://mp.toutiao.com/profile_v4/graphic/draft/1'
-          : 'https://mp.toutiao.com/profile_v4/graphic/publish',
-        status: 'complete',
-      }),
+      get: async () => ({ id: 1, url: 'https://mp.toutiao.com/profile_v4/graphic/publish', status: 'complete' }),
       onUpdated: { addListener() {}, removeListener() {} },
     },
     scripting: {
       executeScript: async ({ args }) => {
         payload = args[0];
-        saved = true;
-        return [{ result: { filled: true, steps: ['已填正文'] } }];
+        return [{ result: { filled: true, saved: false, steps: ['已填正文'] } }];
       },
     },
   };
 
   const cover = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-  await toutiao.publish({ title: 't', html: '<p>m</p>', images: [], cover });
-  assert.deepEqual(payload.coverClickSrc, ['^单图$', '^预览$']);
-  assert.match(payload.cover.dataUrl, /^data:image\/png;base64,/);
+  const result = await toutiao.publish({ title: 't', html: '<p>m</p>', images: [], cover });
+  assert.equal(result.filledOnly, true);
+  assert.deepEqual(payload.coverEntrySel, []);
+  assert.deepEqual(payload.coverClickSrc, []);
+  assert.equal(payload.requireCover, false);
+  assert.equal(payload.cover, null);
 });

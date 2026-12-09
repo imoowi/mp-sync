@@ -24,9 +24,7 @@ export default {
       loginRe: /login|passport|auth\/page/,
       titleSel: 'textarea[placeholder*="标题"], input[placeholder*="标题"]',
       bodySel: '.ProseMirror, [contenteditable="true"]',
-      saveRe: /^(存草稿|保存草稿)$/,
-      // 封面区域默认单图；点「预览」打开封面选择弹窗，再写入其中隐藏的图片上传框
-      coverClickRe: [/^单图$/, /^预览$/],
+      filledOnly: true,
     });
   },
 };

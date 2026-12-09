@@ -8,6 +8,7 @@ import { fillInTab } from '../lib/fill.js';
 // 文章要先从发布页点「我要发文」，对应下面这个独立路由。
 const ARTICLE_EDITOR = 'https://creator.douyin.com/creator-micro/content/post/article'
   + '?default-tab=4&enter_from=publish_page&media_type=article&type=new';
+const IMAGE_EDITOR = 'https://creator.douyin.com/creator-micro/content/upload?default-tab=3';
 
 export default {
   id: 'douyin',
@@ -77,18 +78,17 @@ export default {
 
     return fillInTab(this.name, { ...article, title }, {
       // default-tab=3 是「发布图文」
-      url: 'https://creator.douyin.com/creator-micro/content/upload?default-tab=3',
+      url: IMAGE_EDITOR,
       loginRe: /login|passport/,
       // 图文要求 2–35 张图片，先上传正文图片，标题/描述输入框才会出现
       attachImages: 9,
       titleSel: layout,
       bodySel: editor,
-      // 图文页的存草稿按钮叫「暂存离开」，视频页叫「存草稿」
-      saveRe: save,
     }).then((r) => ({
       ...r,
-      url: 'https://creator.douyin.com/creator-micro/content/manage',
-      note: `已填入抖音图文（图片 ${imgs} 张），请在页面中确认后保存/发布；草稿在「作品管理」中；${[...notes, r.note].filter(Boolean).join('；')}`,
+      url: IMAGE_EDITOR,
+      filledOnly: true,
+      note: `已填入抖音图文（图片 ${imgs} 张），已保留在发布页，未保存草稿；请确认后发布；${[...notes, r.note].filter(Boolean).join('；')}`,
     }));
   },
 };

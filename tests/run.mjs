@@ -18,6 +18,7 @@ test('manifest：名称、版本、引用文件都存在', () => {
   assert.ok(manifest.description.length <= 132, 'Chrome 商店描述不能超过 132 字符');
   const files = [
     manifest.background.service_worker,
+    manifest.options_page,
     ...Object.values(manifest.icons),
     ...Object.values(manifest.action.default_icon),
     ...manifest.content_scripts.flatMap((c) => c.js),
@@ -68,7 +69,7 @@ test('不再残留旧名称', () => {
 });
 
 test('所有脚本语法正确', () => {
-  const dirs = ['.', 'adapters', 'content', 'lib', 'popup'];
+  const dirs = ['.', 'adapters', 'content', 'lib', 'popup', 'options'];
   for (const d of dirs) {
     for (const f of readdirSync(join(root, d)).filter((n) => n.endsWith('.js'))) {
       execFileSync(process.execPath, ['--check', join(root, d, f)]);
@@ -76,10 +77,22 @@ test('所有脚本语法正确', () => {
   }
 });
 
+test('页面同步状态：固定右上角并覆盖所有终态', () => {
+  const script = read('content/sync-status.js');
+  const view = read('lib/page-status-view.js');
+  assert.match(script, /position:fixed;top:16px;right:16px/);
+  assert.match(script, /z-index:2147483647/);
+  assert.match(script, /进行中|已完成|等待你操作|未完成/);
+  assert.match(script, /mpSyncStatus/);
+  assert.match(script, /aria-live="polite"/);
+  assert.match(view, /position:fixed;top:16px;right:16px/);
+  assert.match(view, /export function showPageStatus/);
+});
+
 test('background.js 注册的平台都有对应适配器文件', () => {
   const bg = read('background.js');
   const imports = [...bg.matchAll(/from '\.\/adapters\/(\w+)\.js'/g)].map((m) => m[1]);
-  assert.equal(imports.length, 19, '应有 19 个平台');
+  assert.equal(imports.length, 35, '应有 35 个平台');
   for (const a of imports) assert.ok(existsSync(join(root, 'adapters', a + '.js')), a);
 });
 

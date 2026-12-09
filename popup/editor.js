@@ -3,6 +3,7 @@ import { html2md } from '../lib/html2md.js';
 import { md2html } from '../lib/md2html.js';
 
 const $ = (s) => document.querySelector(s);
+$('#app-version').textContent = 'v' + chrome.runtime.getManifest().version;
 const key = 'draft:' + new URLSearchParams(location.search).get('url');
 const md = $('#md');
 

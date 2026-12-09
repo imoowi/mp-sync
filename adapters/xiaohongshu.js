@@ -1,5 +1,5 @@
 import { request, NotLoggedIn } from '../lib/http.js';
-import { openTab, runInTab } from '../lib/tab.js';
+import { openTab, runInTab, setPageStatus } from '../lib/tab.js';
 
 // 小红书没有可用的长文草稿接口：打开创作中心长文编辑器，并在页面中自动填充标题/正文
 const EDITOR = 'https://creator.xiaohongshu.com/publish/publish?from=menu&target=article';
@@ -30,17 +30,29 @@ export default {
 
   async publish(article) {
     // 前台打开：编辑器在后台标签页中可能不渲染，且需要用户检查结果
-    const tab = await openTab(EDITOR, { active: true });
-    if (/login/.test(tab.url)) throw new NotLoggedIn(this.name);
-    const r = await runInTab(tab.id, fill, [article.title, article.html]);
-    console.log('[xiaohongshu] fill', r);
-    if (!r.saved) throw new Error(`小红书：${r.steps.join('；')}（编辑器页面已打开，请检查）`);
-    return { url: tab.url, note: r.steps.join('；') };
+    const tab = await openTab(EDITOR, {
+      active: true,
+      status: { platform: this.name, state: 'working', progress: 5, message: '正在打开长文编辑器…' },
+    });
+    const status = (message, progress, state = 'working', detail = '') =>
+      setPageStatus(tab.id, { platform: this.name, message, progress, state, detail });
+    try {
+      if (/login/.test(tab.url)) throw new NotLoggedIn(this.name);
+      await status('编辑器已打开，正在填写标题和正文…', 35);
+      const r = await runInTab(tab.id, fill, [article.title, article.html]);
+      console.log('[xiaohongshu] fill', r);
+      if (!r.saved) throw new Error(`小红书：${r.steps.join('；')}（编辑器页面已打开，请检查）`);
+      await status('同步完成，草稿已保存', 100, 'done', '可以在当前页面继续检查或发布');
+      return { url: tab.url, note: r.steps.join('；') };
+    } catch (error) {
+      await status('同步未完成', 100, 'error', error.message);
+      throw error;
+    }
   },
 };
 
 // 在小红书页面中执行：进入长文编辑器 → 填标题 → 粘贴正文 → 点「暂存离开/存草稿」
-async function fill(title, html) {
+export async function fill(title, html) {
   const steps = [];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const wait = async (fn, ms = 20000) => {
@@ -59,8 +71,8 @@ async function fill(title, html) {
     (el.closest('button') || el).click();
   };
 
-  // 1. 进入长文编辑器：可能需要点「写长文」→「新的创作」
-  for (const re of [/^写长文$/, /^新的创作$/]) {
+  // 1. 进入长文编辑器：可能需要点「写长文」→「开始写作」或旧版「新的创作」
+  for (const re of [/^写长文$/, /^开始写作$/, /^新的创作$/]) {
     const btn = await wait(() => byText(re), 4000);
     if (btn) {
       click(btn);
