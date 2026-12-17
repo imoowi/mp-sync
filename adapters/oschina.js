@@ -47,7 +47,7 @@ export default {
       return {
         id,
         updated: !!prev?.id && String(id) === String(prev.id),
-        url: id ? `https://my.oschina.net/${space}/blog/write/draft/${id}` : `https://my.oschina.net/${space}/?key=blog-sync`,
+        url: id ? `https://my.oschina.net/${space}/blog/ai-write/draft/${id}` : `https://my.oschina.net/${space}/?key=blog-sync`,
         note: `草稿 ID ${id}`,
       };
     } catch (error) {

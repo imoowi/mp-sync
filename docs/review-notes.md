@@ -1,8 +1,8 @@
 # 审核测试说明 / Notes for Certification
 
 产品：公众号文章同步助手
-版本：0.2.3
-更新日期：2026-11-18
+版本：0.2.6
+更新日期：2026-12-17
 
 > 提交前请把所有 `<...>` 占位符替换为真实内容。
 > 下面的英文部分可以直接粘贴到 Chrome Web Store / Microsoft Partner Center 的
@@ -92,7 +92,7 @@ The extension never publishes content automatically.
 
 ```text
 Product: 公众号文章同步助手 (WeChat Article Draft Sync)
-Version: 0.2.3
+Version: 0.2.6
 
 Purpose
 This extension helps a user save an article they are authorized to use from a WeChat
@@ -172,7 +172,7 @@ Contact: simpleyuan@gmail.com
 ## 四、中文审核备注（备用）
 
 ```text
-产品：公众号文章同步助手 0.2.3
+产品：公众号文章同步助手 0.2.6
 用途：将用户有权使用的微信公众号文章，在用户主动选择平台后保存为用户本人账号下的草稿。
 
 隐私政策：https://imoowi.github.io/mp-sync-privacy.html

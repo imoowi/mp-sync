@@ -31,7 +31,7 @@
 </head>
 <body>
   <h1>公众号文章同步助手 隐私政策</h1>
-  <p class="meta">生效日期：2026 年 11 月 18 日 · 适用版本：0.2.3 及以后</p>
+  <p class="meta">生效日期：2026 年 12 月 17 日 · 适用版本：0.2.5 及以后</p>
 
   <p>
     公众号文章同步助手（以下简称“本插件”）是一款 Microsoft Edge / Chromium 浏览器扩展，用于把用户本人有权使用的微信公众号文章，
@@ -41,6 +41,7 @@
   <div class="note">
     <strong>核心说明：</strong>本插件没有开发者运营的数据服务器，不向开发者服务器上传、收集或出售用户数据，也不包含广告或第三方统计代码。
     只有在用户点击“同步为草稿”并选择目标平台后，文章内容、图片和必要的登录状态才会发送到用户选择的平台。
+    用户主动填写的 API Key、令牌或平台配置只保存在浏览器本地，并仅在验证账号或同步时发送给对应平台。
   </div>
 
   <h2>一、我们处理哪些数据</h2>
@@ -59,34 +60,41 @@
       <td>浏览器本地存储</td>
     </tr>
     <tr>
+      <td>平台配置与令牌</td>
+      <td>用户主动填写的 API Key、访问令牌和平台配置，例如 dev.to API Key、Hashnode 目标博客 ID、语雀目标知识库路径等</td>
+      <td>验证账号、调用对应平台接口或执行页面流程、记住目标站点</td>
+      <td>浏览器本地存储，不发送给开发者</td>
+    </tr>
+    <tr>
       <td>同步记录与偏好</td>
-      <td>草稿 ID、草稿链接、同步时间、勾选的平台、面板状态、开源中国个人空间地址</td>
-      <td>再次同步时更新原草稿、打开草稿、记住用户选择</td>
+      <td>草稿 ID、草稿链接、同步时间、同步平台、勾选的平台、平台使用次数与排序、面板状态、最近编辑的本地文章标识、开源中国个人空间地址、知识星球目标星球 ID</td>
+      <td>再次同步时更新原草稿、打开草稿、记住用户选择与最近使用顺序</td>
       <td>浏览器本地存储</td>
     </tr>
     <tr>
       <td>平台登录状态</td>
-      <td>浏览器 Cookie 中的必要字段，以及美篇、即刻页面 <code>localStorage</code> 中的登录标记</td>
+      <td>浏览器 Cookie 中的必要字段、平台页面中的登录状态，以及美篇、即刻页面 <code>localStorage</code> 中的登录标记</td>
       <td>判断用户是否已登录，并完成平台请求校验</td>
       <td>只读取，不保存；登录探测结果最多在浏览器会话存储中缓存 5 分钟</td>
     </tr>
     <tr>
       <td>标签页信息</td>
-      <td>当前文章页、已打开的登录页、临时编辑器页</td>
-      <td>读取文章、检测登录、打开和关闭同步所需页面</td>
+      <td>当前文章页、已打开的登录页、临时编辑器页、平台草稿页和目标星球页面</td>
+      <td>读取文章、检测登录、打开和关闭同步所需页面、识别知识星球目标</td>
       <td>不持久化保存</td>
     </tr>
     <tr>
       <td>图片数据</td>
       <td>文章正文图片和封面图片</td>
       <td>下载公众号图片并上传到用户所选平台自己的图床</td>
-      <td>不保存到开发者服务器；仅在同步过程中临时处理</td>
+      <td>不保存到开发者服务器或本地持久化存储；仅在同步过程中于浏览器内存中临时处理</td>
     </tr>
   </table>
 
   <h3>关于登录凭证</h3>
   <ul>
     <li>本插件不读取、不保存任何平台的账号密码，也不要求用户向插件输入密码。</li>
+    <li>用户主动填写的 API Key、访问令牌和平台配置（例如 dev.to API Key、Hashnode 目标博客 ID、语雀目标知识库路径）只保存在浏览器本地，仅在验证账号或同步时发送给对应平台，不发送给开发者或其他第三方。</li>
     <li>本插件复用用户浏览器中已经存在的登录状态。平台接口请求会携带浏览器自动管理的 Cookie。</li>
     <li>部分平台需要读取 Cookie 中的防伪字段或用户名，例如知乎 <code>_xsrf</code>、CSDN <code>UserName</code>、B 站 <code>bili_jct</code>、搜狐 <code>mp-cv</code>。</li>
     <li>美篇、即刻的登录状态存放在网页 <code>localStorage</code> 中。本插件只读取是否存在登录标记和昵称，不保存、不导出、不上传令牌本身。</li>
@@ -98,7 +106,8 @@
     <li>从当前微信公众号文章页提取文章内容和图片地址；</li>
     <li>在本地编辑器中预览、修改和保存文章；</li>
     <li>检查用户所选平台的登录状态；</li>
-    <li>把文章、图片和封面保存为用户本人账号下的平台草稿；</li>
+    <li>把文章、图片和封面保存为用户本人账号下的平台草稿，包括在目标平台页面中自动填写标题、正文、封面或图片并触发平台自身的草稿保存；不会点击发布、发送或分享按钮；</li>
+    <li>在用户主动同步且页面自动填充失败时，将文章正文写入系统剪贴板，方便用户手动粘贴；本插件不会读取剪贴板内容；</li>
     <li>展示草稿链接和同步结果，便于用户检查后自行发布。</li>
   </ul>
   <p>本插件不会将数据用于广告、用户画像、信用评估、内容推荐、出售或其他与同步草稿无关的用途。</p>
@@ -110,7 +119,13 @@
   </p>
   <p>
     微信公众平台、掘金、CSDN、知乎、思否（SegmentFault）、开源中国、51CTO、小红书、今日头条、百家号、
-    简书、豆瓣、美篇、即刻、哔哩哔哩、搜狐号、雪球、人人都是产品经理、抖音。
+    简书、豆瓣、美篇、即刻、哔哩哔哩、搜狐号、雪球、人人都是产品经理、抖音、博客园、腾讯云开发者社区、
+    阿里云开发者社区、华为云开发者社区、网易号、大鱼号、企鹅号、一点号、微博头条文章、知识星球、dev.to、
+    Hashnode、Notion、语雀、Medium。
+  </p>
+  <p>
+    用户主动填写的 API Key 或令牌只会发送给与其对应的平台，用于验证账号或调用该平台的官方 API，
+    不会发送给开发者或其他第三方。
   </p>
   <p>
     图片可能上传到这些平台自己的图片存储服务，包括但不限于字节跳动 ImageX、七牛云、阿里云 OSS、又拍云、
@@ -122,15 +137,17 @@
 
   <h2>四、数据存储与保留</h2>
   <ul>
-    <li>编辑中的文章、同步记录和偏好设置保存在浏览器本地存储中。</li>
+    <li>编辑中的文章、用户编辑结果、同步记录、偏好设置、开源中国个人空间地址、知识星球目标星球 ID 以及用户主动填写的 API Key / 平台配置保存在浏览器本地存储中。</li>
     <li>用户卸载扩展或在浏览器扩展管理中清除本插件数据后，本地数据会被删除。</li>
     <li>登录探测缓存保存在浏览器会话存储中，浏览器关闭后失效。</li>
+    <li>同步过程中下载的图片仅在浏览器内存中临时处理，不持久化保存到本地存储或开发者服务器。</li>
     <li>已经保存到各平台的草稿由对应平台保存和管理，用户应到对应平台删除或修改。</li>
   </ul>
 
   <h2>五、用户控制</h2>
   <ul>
     <li>用户可以自行决定勾选哪些平台；不勾选时不会向该平台发送数据。</li>
+    <li>用户可以在扩展设置页清空已填写的 API Key 和平台配置。</li>
     <li>用户可以随时停止使用同步功能；本插件不会在后台持续上传文章。</li>
     <li>用户可以卸载扩展，删除插件保存的本地文章、同步记录和偏好设置。</li>
     <li>用户可以在对应平台删除已经创建的草稿。</li>
@@ -141,6 +158,8 @@
     <li>本插件只通过 HTTPS 访问平台接口和图床。</li>
     <li>本插件不加载或执行远程代码，所有运行代码均包含在扩展安装包内。</li>
     <li>本插件不保存账号密码，也不把 Cookie 导出到开发者服务器。</li>
+    <li>本插件不绕过平台登录、验证码或访问权限，只使用用户浏览器中已有的登录态或用户主动填写的 API Key / 令牌。</li>
+    <li>为兼容拒绝扩展来源请求的平台接口，扩展只对自身后台发出的请求设置与目标平台一致的 Origin / Referer，不修改用户正常浏览产生的网页请求。</li>
     <li>由于各平台接口并非公开接口，平台改版可能导致同步暂时失败；用户应在发布前检查草稿内容。</li>
   </ul>
 
@@ -191,6 +210,13 @@
     for Meipian and Jike, page localStorage login markers are read only to determine login status and to make
     user-initiated requests. Data is transmitted to a third-party platform only after the user selects that
     platform and clicks “sync as draft”.
+  </p>
+  <p>
+    Any API key, token, or platform configuration entered by the user is stored only in local browser storage,
+    sent only to the corresponding platform when validating the account or syncing, and never sent to the
+    developer or other third parties. When automatic filling fails, article text may be written to the clipboard
+    for manual pasting; the extension does not read clipboard contents. The extension never clicks publish,
+    send, or share buttons, and does not bypass login, CAPTCHA, or access controls.
   </p>
   <p>
     The extension is not affiliated with Tencent, WeChat, Microsoft, Google, or any listed platform.
