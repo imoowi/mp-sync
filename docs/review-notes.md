@@ -1,8 +1,8 @@
 # 审核测试说明 / Notes for Certification
 
 产品：公众号文章同步助手
-版本：0.2.6
-更新日期：2026-12-17
+版本：0.2.7
+更新日期：2026-12-18
 
 > 提交前请把所有 `<...>` 占位符替换为真实内容。
 > 下面的英文部分可以直接粘贴到 Chrome Web Store / Microsoft Partner Center 的
@@ -92,12 +92,14 @@ The extension never publishes content automatically.
 
 ```text
 Product: 公众号文章同步助手 (WeChat Article Draft Sync)
-Version: 0.2.6
+Version: 0.2.7
 
 Purpose
-This extension helps a user save an article they are authorized to use from a WeChat
-Official Account as a draft in their own account on another content platform. It does
-not publish content automatically and does not operate a developer server.
+This extension helps a user move an article they are authorized to use from a WeChat
+Official Account into their own account on another content platform. It saves drafts
+where supported, or fills the editor and leaves the page open for manual review and
+publishing. It does not publish content automatically and does not operate a developer
+server.
 
 Privacy policy
 https://imoowi.github.io/mp-sync-privacy.html
@@ -118,7 +120,10 @@ Target platform test accounts
 - Xiaohongshu (optional): <XHS_TEST_USERNAME> / <XHS_TEST_PASSWORD>
 
 Expected results
-- The extension only creates or updates drafts. It never clicks a publish button.
+- The extension never clicks a publish button.
+- Draft-capable platforms create or update a draft.
+- Douyin and Baijiahao fill the current editor and leave the page open for manual
+  review; the extension does not click their save-draft or publish buttons.
 - CSDN tests the direct API flow and cover upload.
 - Toutiao tests the page-fill flow, including title, body, and cover.
 - If a platform is not logged in, the extension shows a “未登录” (not logged in) link
@@ -172,8 +177,8 @@ Contact: simpleyuan@gmail.com
 ## 四、中文审核备注（备用）
 
 ```text
-产品：公众号文章同步助手 0.2.6
-用途：将用户有权使用的微信公众号文章，在用户主动选择平台后保存为用户本人账号下的草稿。
+产品：公众号文章同步助手 0.2.7
+用途：将用户有权使用的微信公众号文章，在用户主动选择平台后保存为用户本人账号下的草稿，或在编辑器内填写内容后交由用户自行检查发布。
 
 隐私政策：https://imoowi.github.io/mp-sync-privacy.html
 
@@ -189,7 +194,7 @@ CSDN：<CSDN_TEST_USERNAME> / <CSDN_TEST_PASSWORD>
 今日头条：<TOUTIAO_TEST_USERNAME> / <TOUTIAO_TEST_PASSWORD>
 
 说明：
-- 扩展只保存草稿，不会点击发布。
+- 扩展不会自动发布；抖音和百家号只填写当前编辑页，不点击存草稿或发布按钮。
 - Cookie 仅用于复用用户已有登录态和读取必要 CSRF 字段，不导出到开发者服务器。
 - Origin/Referer 会话规则仅作用于扩展自身发起、且目标域名已声明的请求
   （tabId = -1），不修改用户正常浏览请求，也不绕过登录。

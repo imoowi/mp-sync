@@ -1,7 +1,8 @@
 import { request } from '../lib/http.js';
 import { fillInTab } from '../lib/fill.js';
 
-// 百家号：打开图文编辑器（UEditor，正文在 iframe 中）自动填充后点「存草稿」
+// 百家号：打开图文编辑器（UEditor，正文在 iframe 中）自动填充并上传封面后，
+// 停留在当前编辑页，不保存草稿，由用户确认后手动发布。
 // 把 <pre><code class="language-x"> 转成百家号编辑器自己的代码块：
 // <div data-bjh-box="codeBlock" data-bjh-payload='{"lang":"go","content":"原始代码\n"}'>
 // 编辑器读取 payload 渲染代码块，内部的 CodeMirror 结构由它自己生成
@@ -51,9 +52,25 @@ export default {
         '[class*="title"] textarea',
       ].join(', '),
       bodySel: 'iframe#ueditor_0, iframe[id^="ueditor"], .ProseMirror, .ql-editor',
-      saveRe: /^(存草稿|保存草稿)$/,
+      filledOnly: true,
       // 封面：选「单图」→ 点封面区域 → 「本地上传」，然后写入上传框
       coverClickRe: [/^单图$/, /^(选择封面|添加封面|上传封面|\+)$/, /^(本地上传|上传图片|本地图片)$/],
+    }).then((r) => {
+      const steps = r.note || '';
+      const coverApplied = /已选中封面|已保留编辑器中的封面/.test(steps);
+      const coverSubmitted = /已提交封面图片/.test(steps);
+      const coverFailed = /封面未能|封面下载失败/.test(steps);
+      return {
+        ...r,
+        filledOnly: true,
+        note: coverApplied
+          ? `已填入百家号图文并上传封面，已保留在当前编辑页；请确认后点击发布；${steps}`
+          : coverSubmitted
+          ? `已填入百家号图文，封面已上传但未确认选中，已保留在当前编辑页；请检查封面后点击发布；${steps}`
+          : coverFailed
+          ? `已填入百家号图文，封面未能自动上传，已保留在当前编辑页；请手动设置封面后点击发布；${r.note}`
+          : `已填入百家号图文，封面尚未确认，已保留在当前编辑页；请检查封面后点击发布；${steps}`,
+      };
     });
   },
 };
