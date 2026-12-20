@@ -78,15 +78,28 @@ test('抖音：所有形式都只填写并上传图片，停留在当前发布�
     cover: image,
   });
   assert.equal(created.fillOptions[0].saveSrc, '');
-  assert.equal(created.fillOptions[0].coverCaptureClick, false);
-  assert.deepEqual(created.fillOptions[0].coverClickSrc, []);
-  assert.match(withCover.note, /设置封面/);
+  assert.equal(created.fillOptions[0].coverCaptureClick, true);
+  assert.deepEqual(created.fillOptions[0].coverClickSrc, ['^点击上传封面图$']);
+  assert.match(withCover.note, /上传封面/);
   assert.match(withCover.note, /点击发布/);
   assert.doesNotMatch(withCover.note, /存草稿|保存草稿|暂存离开|打开草稿/);
   assert.equal(withCover.filledOnly, true);
   assert.equal(withCover.url, created[0], '有封面时也应停在文章编辑页');
   assert.doesNotMatch(withCover.url, /creation_id=/, '不应跳回草稿入口');
-  assert.deepEqual(created.calls, ['fill'], '填完后不应再操作封面、保存或继续编辑');
+  assert.deepEqual(created.calls, ['fill'], '填完后不应再点击保存或继续编辑');
+});
+
+test('抖音：文章封面未确认上传成功时不误报', async () => {
+  mockChrome(['已填标题', '已填正文', '封面未能自动设置（未找到封面上传入口），请手动设置']);
+  const result = await douyin.publish({
+    title: '每日一Go-MySQL-17',
+    html: '<p>正文</p>',
+    images: [],
+    cover: image,
+  });
+  assert.equal(result.filledOnly, true);
+  assert.match(result.note, /封面未能自动上传/);
+  assert.doesNotMatch(result.note, /并上传封面/);
 });
 
 test('抖音：文章标题按 30 字截断，图文标题按 55 字截断', async () => {
