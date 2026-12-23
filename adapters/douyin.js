@@ -1,5 +1,6 @@
 import { getCookie } from '../lib/http.js';
 import { fillInTab } from '../lib/fill.js';
+import { articleCoverSource } from '../lib/images.js';
 
 // 抖音：没有可用的发布接口，打开创作者中心编辑器自动填充。
 // - 正文有 ≥2 张图片：走「图文」（先上传图片，标题/描述框才会出现）
@@ -41,7 +42,7 @@ export default {
     // 图文要求 2–35 张图片：没有配图时改用「文章」形式
     if (imgs < 2) {
       notes.unshift('正文图片不足 2 张，已改用抖音「文章」形式（不强制配图）');
-      const coverSrc = article.cover || article.images?.[0] || '';
+      const coverSrc = articleCoverSource(article);
       const base = {
         url: ARTICLE_EDITOR,
         loginRe: /login|passport/,

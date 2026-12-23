@@ -1,5 +1,5 @@
 import { request, pick, NotLoggedIn } from '../lib/http.js';
-import { fetchImage } from '../lib/images.js';
+import { articleCoverSource, fetchImage, rehostImages } from '../lib/images.js';
 
 // 51CTO 博客：从发布页取 csrf-token，再提交草稿表单（Markdown）
 const BLOG = 'https://blog.51cto.com';
@@ -76,8 +76,21 @@ export default {
   async publish(article, prev) {
     const m = await this.meta();
     if (!m.csrf || !m.loggedIn) throw new NotLoggedIn(this.name);
-    const coverSrc = article.cover || article.images?.[0] || '';
+    let markdown = article.markdown;
     const notes = [];
+    const diagrams = article.diagramImages || [];
+    if (diagrams.length) {
+      try {
+        const moved = await rehostImages({ ...article, cover: '', images: diagrams }, uploadCover);
+        if (moved.failed) throw new Error('图片上传接口失败');
+        markdown = moved.article.markdown;
+        notes.push(diagrams.length > 1 ? `已转存 ${diagrams.length} 张正文图表` : '已转存正文图表');
+      } catch (e) {
+        console.warn('[cto51] Mermaid 图片上传失败', e);
+        notes.push(`正文图表上传失败：${e.message}`);
+      }
+    }
+    const coverSrc = articleCoverSource(article);
     let coverUrl = '';
     if (coverSrc) {
       try {
@@ -90,15 +103,16 @@ export default {
     } else {
       notes.push('原文没有可用封面，未设置封面');
     }
-    // 正文图片暂不转存：保留公众号原图链接（公众号图片有防盗链，编辑器里可能需要手动替换）
-    if (article.images?.length) notes.push(`正文图片未转存（${article.images.length} 张），请在 51CTO 编辑器中重新上传`);
+    // 仅正文图表会主动转存；其他公众号正文图片保留原链接。
+    const otherImages = (article.images || []).filter((src) => !diagrams.includes(src));
+    if (otherImages.length) notes.push(`其他正文图片未转存（${otherImages.length} 张），请在 51CTO 编辑器中重新上传`);
     const note = notes.join('；');
     const save = (did) => {
       const fields = {
         title: article.title,
         copy_code: '1',
         is_old: '0',
-        content: article.markdown,
+        content: markdown,
         pid: '',
         cate_id: '',
         custom_id: '',

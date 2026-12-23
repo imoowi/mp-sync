@@ -34,6 +34,13 @@ import hashnode from './adapters/hashnode.js';
 import notion from './adapters/notion.js';
 import yuque from './adapters/yuque.js';
 import medium from './adapters/medium.js';
+import {
+  AiError, aiOriginPattern, buildConnectionTestPrompt, buildPrompt, normalizeAiConfig, requestAi,
+} from './lib/ai.js';
+import {
+  buildCoverImagePrompt, generateCoverDesign, normalizeCoverDesignConfig, normalizeCoverImageConfig,
+  requestCoverImage, resolveCoverImageMode,
+} from './lib/cover-ai.js';
 
 const adapters = Object.fromEntries(
   [wechat, juejin, csdn, zhihu, xiaohongshu, segmentfault, oschina, cto51,
@@ -112,6 +119,106 @@ async function cleanupRemovedPlatforms() {
 }
 cleanupRemovedPlatforms();
 
+const aiControllers = new Map();
+
+async function getStoredAiConfig() {
+  const local = await chrome.storage.local.get(['aiConfig', 'aiApiKey', 'aiImageApiKey']);
+  let sessionKeys = {};
+  try {
+    sessionKeys = await chrome.storage.session.get(['aiApiKey', 'aiImageApiKey']);
+  } catch {}
+  return {
+    ...(local.aiConfig || {}),
+    apiKey: String(local.aiApiKey || sessionKeys.aiApiKey || '').trim(),
+    imageApiKey: String(local.aiImageApiKey || sessionKeys.aiImageApiKey || '').trim(),
+  };
+}
+
+async function aiStatus() {
+  const stored = await getStoredAiConfig();
+  let config = null;
+  let message = '';
+  try {
+    config = normalizeAiConfig(stored);
+  } catch (error) {
+    message = error.message;
+  }
+  let permission = false;
+  let host = '';
+  if (config?.baseUrl) {
+    host = new URL(config.baseUrl).host;
+    try {
+      permission = await chrome.permissions.contains({ origins: [aiOriginPattern(config.baseUrl)] });
+    } catch {}
+  }
+  const hasKey = !!stored.apiKey;
+  if (!message && !hasKey) message = '请先在设置页填写 AI API Key';
+  else if (!message && !permission) message = `尚未授权访问 ${host}，请到设置页保存 AI 配置并允许访问`;
+  const imageMode = resolveCoverImageMode(stored);
+  let imageConfig = null;
+  let imagePermission = false;
+  let imageHost = '';
+  let imageMessage = '';
+  try {
+    imageConfig = imageMode === 'design' ? normalizeCoverDesignConfig(stored) : normalizeCoverImageConfig(stored);
+    imageHost = new URL(imageConfig.baseUrl).host;
+    imagePermission = await chrome.permissions.contains({ origins: [aiOriginPattern(imageConfig.baseUrl)] }).catch(() => false);
+    if (!imagePermission) imageMessage = `尚未授权访问 ${imageHost}`;
+  } catch (error) {
+    imageMessage = error.message;
+  }
+  return {
+    configured: !!config && hasKey && permission,
+    baseUrl: config?.baseUrl || '',
+    model: config?.model || '',
+    apiStyle: config?.apiStyle || 'chat',
+    host,
+    hasKey,
+    permission,
+    message,
+    imageMode,
+    imageConfigured: !!imageConfig && imagePermission,
+    imageModel: imageConfig?.model || '',
+    imageSize: imageConfig?.size || '',
+    imageHost,
+    imageMessage,
+  };
+}
+
+async function prepareAiConfig() {
+  const stored = await getStoredAiConfig();
+  const config = normalizeAiConfig(stored);
+  if (!stored.apiKey) throw new AiError('请先在扩展设置页填写 AI API Key', 'config');
+  const permission = await chrome.permissions.contains({ origins: [aiOriginPattern(config.baseUrl)] }).catch(() => false);
+  if (!permission) {
+    const host = new URL(config.baseUrl).host;
+    throw new AiError(`尚未授权访问 ${host}，请到扩展设置页保存 AI 配置并允许访问该域名`, 'permission');
+  }
+  return { ...config, apiKey: stored.apiKey };
+}
+
+async function prepareAiImageConfig() {
+  const stored = await getStoredAiConfig();
+  const config = normalizeCoverImageConfig(stored);
+  const permission = await chrome.permissions.contains({ origins: [aiOriginPattern(config.baseUrl)] }).catch(() => false);
+  if (!permission) {
+    const host = new URL(config.baseUrl).host;
+    throw new AiError(`尚未授权访问 ${host}，请到扩展设置页保存 AI 配置并允许访问该域名`, 'permission');
+  }
+  return config;
+}
+
+async function prepareCoverDesignConfig() {
+  const stored = await getStoredAiConfig();
+  const config = normalizeCoverDesignConfig(stored);
+  const permission = await chrome.permissions.contains({ origins: [aiOriginPattern(config.baseUrl)] }).catch(() => false);
+  if (!permission) {
+    const host = new URL(config.baseUrl).host;
+    throw new AiError(`尚未授权访问 ${host}，请到扩展设置页保存 AI 配置并允许访问该域名`, 'permission');
+  }
+  return config;
+}
+
 const handlers = {
   async platforms() {
     return Object.values(adapters)
@@ -141,6 +248,72 @@ const handlers = {
       return { ok: true, ...(await adapters[id].openDraft(prev || {})) };
     } catch (e) {
       return { ok: false, error: e.message };
+    }
+  },
+  async aiStatus() {
+    return aiStatus();
+  },
+  async aiTest() {
+    try {
+      const config = await prepareAiConfig();
+      const result = await requestAi(config, buildConnectionTestPrompt(), { maxTokens: 16, timeoutMs: 30000 });
+      return { ok: true, model: result.model, text: result.text };
+    } catch (error) {
+      return { ok: false, code: error.code || 'error', error: error.message };
+    }
+  },
+  async aiGenerate(msg) {
+    const requestId = String(msg.requestId || '');
+    try {
+      const config = await prepareAiConfig();
+      const prompt = buildPrompt(msg.action, msg.text, { instruction: msg.instruction, title: msg.title });
+      const controller = new AbortController();
+      if (requestId) aiControllers.set(requestId, controller);
+      try {
+        const result = await requestAi(config, prompt, { signal: controller.signal, timeoutMs: 90000 });
+        return { ok: true, ...result };
+      } finally {
+        if (requestId) aiControllers.delete(requestId);
+      }
+    } catch (error) {
+      return { ok: false, code: error.code || 'error', error: error.message };
+    }
+  },
+  async aiCancel({ requestId }) {
+    aiControllers.get(String(requestId || ''))?.abort();
+    return { ok: true };
+  },
+  async aiImageGenerate(msg) {
+    const requestId = String(msg.requestId || '');
+    try {
+      const stored = await getStoredAiConfig();
+      const mode = resolveCoverImageMode(stored);
+      const info = {
+        title: msg.title,
+        summary: msg.summary,
+        text: msg.text,
+        instruction: msg.instruction,
+      };
+      const controller = new AbortController();
+      if (requestId) aiControllers.set(requestId, controller);
+      try {
+        if (mode === 'design') {
+          const config = await prepareCoverDesignConfig();
+          const result = await generateCoverDesign(config, info, {
+            signal: controller.signal,
+            timeoutMs: 60000,
+          });
+          return { ok: true, mode: 'design', ...result };
+        }
+        const config = await prepareAiImageConfig();
+        const prompt = buildCoverImagePrompt(info);
+        const result = await requestCoverImage(config, prompt, { signal: controller.signal, timeoutMs: 120000 });
+        return { ok: true, mode: 'images', ...result };
+      } finally {
+        if (requestId) aiControllers.delete(requestId);
+      }
+    } catch (error) {
+      return { ok: false, code: error.code || 'error', error: error.message };
     }
   },
 };

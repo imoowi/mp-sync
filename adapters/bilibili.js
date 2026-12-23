@@ -1,5 +1,5 @@
 import { request, getCookie, NotLoggedIn } from '../lib/http.js';
-import { rehostImages, imageNote, fetchImage } from '../lib/images.js';
+import { rehostImages, imageNote, fetchImage, articleCoverSource } from '../lib/images.js';
 
 // 哔哩哔哩专栏：草稿接口直接保存（HTML），图片必须转存到 B 站自家图床，否则正文不显示
 const API = 'https://api.bilibili.com';
@@ -48,8 +48,8 @@ export default {
     let cover = '';
     let images = { total: 0, failed: 0 };
     try {
-      // 专栏支持独立封面：优先用原文封面，没有时用正文第一张图
-      const source = { ...article, cover: article.cover || article.images?.[0] || '' };
+      // 专栏支持独立封面：只使用原文/AI 封面，不从正文图片猜测
+      const source = { ...article, cover: articleCoverSource(article) };
       const r = await rehostImages(source, (src) => uploadImage(src, csrf), undefined, { uploadCoverAlways: true });
       html = r.article.html;
       cover = r.article.cover || '';

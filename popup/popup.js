@@ -1,5 +1,6 @@
 import { html2md } from '../lib/html2md.js';
 import { md2html } from '../lib/md2html.js';
+import { replaceMermaidWithImages } from '../lib/mermaid-sync.js';
 import { bumpUsage, movePlatformRelative, orderPlatforms, usageFromDrafts } from '../lib/platform-order.js';
 
 const $ = (s) => document.querySelector(s);
@@ -109,6 +110,7 @@ let draftKey = null;
 function applyDraft(draft) {
   const e = draft?.edited;
   const a = { ...source, ...(e ? { title: e.title, summary: e.summary } : {}) };
+  if (e?.cover) a.cover = e.cover;
   if (e?.markdown != null) {
     // Markdown 编辑：Markdown 平台直接用，HTML 平台（知乎/小红书）由 Markdown 生成
     a.markdown = e.markdown;
@@ -116,6 +118,14 @@ function applyDraft(draft) {
   } else {
     if (e?.html) a.html = e.html;
     a.markdown = html2md(a.html);
+  }
+  if (draft?.mermaidImages?.length) {
+    const converted = replaceMermaidWithImages(a.markdown, draft.mermaidImages);
+    if (converted.changed) {
+      a.markdown = converted.markdown;
+      a.html = md2html(a.markdown);
+      a.diagramImages = converted.usedImages;
+    }
   }
   {
     const doc = new DOMParser().parseFromString(a.html, 'text/html');

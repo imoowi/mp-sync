@@ -128,7 +128,10 @@ test('所有新平台都已注册、有官网链接、有 host 权限', async ()
     assert.match(popup, new RegExp(`\\b${id}: 'https`), id + ' 缺官网链接');
     assert.ok(hosts.includes(host), id + ' 缺 host 权限');
   }
-  assert.equal(manifest.optional_host_permissions, undefined, '已移除自建站点通配权限');
+  assert.ok(!manifest.host_permissions.includes('https://*/*'), '固定 host 权限不应包含全站通配符');
+  assert.deepEqual(manifest.optional_host_permissions, [
+    'https://*/*', 'http://localhost/*', 'http://127.0.0.1/*',
+  ], '可选权限仅用于用户主动配置的 AI 域名');
   assert.ok(manifest.options_page);
   assert.ok(readdirSync(new URL('../adapters', import.meta.url)).length >= 35);
 });

@@ -1,5 +1,5 @@
 import { request, getCookie, NotLoggedIn } from '../lib/http.js';
-import { rehostImages, imageNote, fetchImage } from '../lib/images.js';
+import { rehostImages, imageNote, fetchImage, articleCoverSource } from '../lib/images.js';
 
 // 搜狐号：草稿接口直接保存（HTML），支持多子账号（默认用第一个）
 
@@ -46,7 +46,7 @@ export default {
     let cover = '';
     let images = { total: 0, failed: 0 };
     try {
-      const source = { ...article, cover: article.cover || article.images?.[0] || '' };
+      const source = { ...article, cover: articleCoverSource(article) };
       const r = await rehostImages(source, (src) => uploadImage(src, acc));
       html = r.article.html;
       cover = r.article.cover || '';

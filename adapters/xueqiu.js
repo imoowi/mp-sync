@@ -1,5 +1,5 @@
 import { request, NotLoggedIn } from '../lib/http.js';
-import { rehostImages, imageNote, fetchImage } from '../lib/images.js';
+import { rehostImages, imageNote, fetchImage, articleCoverSource } from '../lib/images.js';
 import { md2html } from '../lib/md2html.js';
 
 // 雪球：草稿接口直接保存（HTML）。用精简过的 HTML（由 Markdown 转换），避免公众号排版结构干扰编辑器
@@ -48,7 +48,7 @@ export default {
     let cover = '';
     let images = { total: 0, failed: 0 };
     try {
-      const source = { ...article, cover: article.cover || article.images?.[0] || '' };
+      const source = { ...article, cover: articleCoverSource(article) };
       const r = await rehostImages(source, uploadImage);
       md = r.article.markdown;
       cover = r.article.cover || '';

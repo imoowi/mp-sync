@@ -1,5 +1,5 @@
 import { request, getCookie, NotLoggedIn } from '../lib/http.js';
-import { fetchImage } from '../lib/images.js';
+import { articleCoverSource, fetchImage, rehostImages } from '../lib/images.js';
 
 // CSDN：bizapi 需要阿里云网关签名（key/secret 取自 CSDN 编辑器前端公开代码）
 const CA_KEY = '203803574';
@@ -79,9 +79,24 @@ export default {
   // prev: 上次同步结果 { id }，带上 id 即更新原文章草稿
   async publish(article, prev) {
     if (!(await this.checkLogin())) throw new NotLoggedIn(this.name);
-    const coverSrc = article.cover || article.images?.[0] || '';
-    let coverUrl = '';
+    let markdown = article.markdown;
+    let html = article.html;
     const notes = [];
+    const diagrams = article.diagramImages || [];
+    if (diagrams.length) {
+      try {
+        const moved = await rehostImages({ ...article, cover: '', images: diagrams }, (src) => uploadImage(src, 'body'));
+        if (moved.failed) throw new Error('图片上传接口失败');
+        markdown = moved.article.markdown;
+        html = moved.article.html;
+        notes.push(diagrams.length > 1 ? `已转存 ${diagrams.length} 张正文图表` : '已转存正文图表');
+      } catch (e) {
+        console.warn('[csdn] Mermaid 图片上传失败', e);
+        notes.push(`正文图表上传失败：${e.message}`);
+      }
+    }
+    const coverSrc = articleCoverSource(article);
+    let coverUrl = '';
     if (coverSrc) {
       try {
         coverUrl = await uploadImage(coverSrc, 'cover');
@@ -93,12 +108,13 @@ export default {
     } else {
       notes.push('原文没有可用封面，未设置封面');
     }
-    // 正文图片暂不转存：保留公众号原图链接（公众号图片有防盗链，编辑器里可能需要手动替换）
-    if (article.images?.length) notes.push(`正文图片未转存（${article.images.length} 张），请在 CSDN 编辑器中重新上传`);
+    // 仅正文图表会主动转存；其他公众号正文图片保留原链接。
+    const otherImages = (article.images || []).filter((src) => !diagrams.includes(src));
+    if (otherImages.length) notes.push(`其他正文图片未转存（${otherImages.length} 张），请在 CSDN 编辑器中重新上传`);
     const data = {
       title: article.title,
-      markdowncontent: article.markdown,
-      content: article.html,
+      markdowncontent: markdown,
+      content: html,
       readType: 'public',
       level: 0,
       tags: '',

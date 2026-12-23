@@ -32,6 +32,8 @@
       <button id="import-md" class="ghost" title="从本地 .md 文件导入标题和正文">导入 .md</button>
       <input type="file" id="import-file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden />
       <button id="export-md" class="ghost" title="把当前标题和正文下载为 .md 文件">导出 .md</button>
+      <button id="open-ai" class="ai-entry" type="button" title="打开 AI 助手">✨ AI 助手</button>
+      <button id="open-support" class="support" type="button" title="微信扫码赞赏作者">☕ 请作者喝咖啡</button>
       <button id="open-sync" class="primary">同步到平台</button>
     </span>
   </header>
@@ -41,15 +43,146 @@
     <iframe id="sync-frame"></iframe>
   </aside>
 
+  <aside id="ai-panel" class="ai-panel" hidden aria-label="AI 助手">
+    <div class="ai-head">
+      <div>
+        <b>AI 助手</b>
+        <span id="ai-model-status" class="ai-model-status">检查配置…</span>
+      </div>
+      <div class="ai-head-actions">
+        <button id="ai-settings" class="ai-head-button" type="button" title="切换模型和服务配置">⚙ 设置</button>
+        <button id="ai-close" class="ai-close" type="button" aria-label="关闭 AI 助手">×</button>
+      </div>
+    </div>
+    <div class="ai-body">
+      <div id="ai-config-missing" class="ai-missing" hidden>
+        <b>尚未配置 AI 服务</b>
+        <p id="ai-missing-text">请先在设置页填写服务地址、模型和 API Key。</p>
+        <button id="ai-open-settings" class="primary" type="button">打开设置</button>
+      </div>
+      <div id="ai-work">
+        <div id="ai-scope" class="ai-scope"></div>
+        <div class="ai-actions-grid">
+          <button type="button" data-ai-action="polish">润色</button>
+          <button type="button" data-ai-action="shorten">精简</button>
+          <button type="button" data-ai-action="expand">扩写</button>
+          <button type="button" data-ai-action="proofread">纠错</button>
+          <button type="button" data-ai-action="continue">续写</button>
+          <button type="button" data-ai-action="summary">生成摘要</button>
+          <button type="button" data-ai-action="titles">标题建议</button>
+        </div>
+        <label class="ai-label" for="ai-instruction">自定义要求</label>
+        <textarea id="ai-instruction" rows="3" placeholder="例如：改成更适合程序员的表达，保留所有代码示例"></textarea>
+        <button id="ai-custom-run" class="primary ai-custom-run" type="button">按自定义要求生成</button>
+        <div id="ai-progress" class="ai-progress" hidden>
+          <span class="ai-spinner" aria-hidden="true"></span>
+          <span id="ai-progress-text">正在请求 AI…</span>
+          <button id="ai-cancel" class="ghost" type="button">取消</button>
+        </div>
+        <div id="ai-error" class="ai-error" hidden role="alert"></div>
+        <section id="ai-result-wrap" class="ai-result-wrap" hidden>
+          <div class="ai-result-head">
+            <b id="ai-result-title">生成结果</b>
+            <span id="ai-result-meta"></span>
+          </div>
+          <textarea id="ai-result" readonly spellcheck="false"></textarea>
+          <div class="ai-result-actions">
+            <button id="ai-copy" class="ghost" type="button">复制</button>
+            <button id="ai-retry" class="ghost" type="button">重新生成</button>
+            <button id="ai-apply" class="primary" type="button">应用修改</button>
+            <button id="ai-discard" class="ghost" type="button">放弃</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </aside>
+
   <div class="meta">
-    <input id="title" placeholder="标题" />
-    <textarea id="summary" rows="1" placeholder="摘要（部分平台使用）"></textarea>
+    <div class="cover-box">
+      <button id="cover-preview" class="cover-preview" type="button" disabled title="暂无封面" aria-label="查看文章封面大图">
+        <img id="cover-thumb" alt="文章封面" referrerpolicy="no-referrer" hidden />
+        <span id="cover-empty">暂无封面</span>
+      </button>
+      <button id="open-cover-ai" class="cover-ai-entry" type="button" title="根据文章生成新封面">✨ AI 处理封面</button>
+    </div>
+    <div class="meta-fields">
+      <input id="title" placeholder="标题" />
+      <textarea id="summary" rows="1" placeholder="摘要（部分平台使用）"></textarea>
+    </div>
   </div>
 
   <main>
     <textarea id="md" spellcheck="false" placeholder="Markdown 正文"></textarea>
     <article id="preview"></article>
   </main>
+
+  <div id="support-modal" class="support-modal" hidden>
+    <div class="support-dialog" role="dialog" aria-modal="true" aria-labelledby="support-title">
+      <button id="support-close" class="support-close" type="button" aria-label="关闭">×</button>
+      <div class="support-eyebrow">SUPPORT</div>
+      <h2 id="support-title">支持公众号文章同步助手</h2>
+      <p class="support-copy">如果这个扩展帮到了你，欢迎扫码赞赏，请作者喝杯咖啡。</p>
+      <div class="support-qr">
+        <img src="reward-qr.jpg" alt="作者微信赞赏码" width="1100" height="1100" />
+      </div>
+      <p class="support-caption">微信扫码，请作者喝咖啡</p>
+      <div class="support-actions">
+        <button id="support-later" class="ghost" type="button">以后再说</button>
+        <button id="support-done" class="primary" type="button">已赞赏</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cover-ai-modal" class="cover-ai-modal" hidden>
+    <div class="cover-ai-dialog" role="dialog" aria-modal="true" aria-labelledby="cover-ai-title">
+      <div class="cover-ai-head">
+        <div>
+          <div class="support-eyebrow">AI COVER</div>
+          <h2 id="cover-ai-title">AI 生成文章封面</h2>
+        </div>
+        <div class="cover-ai-head-actions">
+          <button id="cover-ai-settings" class="cover-ai-settings-button" type="button" title="切换模型和服务配置">⚙ 设置</button>
+          <button id="cover-ai-close" class="support-close" type="button" aria-label="关闭 AI 封面">×</button>
+        </div>
+      </div>
+      <div id="cover-ai-status" class="ai-scope">检查图片模型配置…</div>
+      <div id="cover-ai-missing" class="ai-missing" hidden>
+        <b>尚未配置封面 AI</b>
+        <p id="cover-ai-missing-text">请先在设置页配置文本模型或图片生成 API。</p>
+        <button id="cover-ai-open-settings" class="primary" type="button">打开设置</button>
+      </div>
+      <div id="cover-ai-work">
+        <label class="ai-label" for="cover-ai-instruction">封面要求（可选）</label>
+        <textarea id="cover-ai-instruction" rows="3" placeholder="例如：蓝绿色科技感背景，主体是显卡和神经网络，画面简洁，不要出现大段文字"></textarea>
+        <div class="cover-ai-actions">
+          <button id="cover-ai-restore" class="ghost" type="button" hidden>恢复原封面</button>
+          <button id="cover-ai-run" class="primary" type="button">✨ 生成封面</button>
+        </div>
+        <div id="cover-ai-progress" class="ai-progress" hidden>
+          <span class="ai-spinner" aria-hidden="true"></span>
+          <span id="cover-ai-progress-text">正在生成封面…</span>
+          <button id="cover-ai-cancel" class="ghost" type="button">取消</button>
+        </div>
+        <div id="cover-ai-error" class="ai-error" hidden role="alert"></div>
+        <section id="cover-ai-result-wrap" class="cover-ai-result-wrap" hidden>
+          <img id="cover-ai-result-img" alt="AI 生成的封面预览" />
+          <div id="cover-ai-result-meta" class="cover-ai-result-meta"></div>
+          <div class="cover-ai-actions">
+            <button id="cover-ai-apply" class="primary" type="button">设为封面</button>
+            <button id="cover-ai-retry" class="ghost" type="button">重新生成</button>
+            <button id="cover-ai-discard" class="ghost" type="button">放弃</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="cover-modal" class="cover-modal" hidden>
+    <div class="cover-dialog" role="dialog" aria-modal="true" aria-label="文章封面大图">
+      <button id="cover-close" class="support-close" type="button" aria-label="关闭封面预览">×</button>
+      <img id="cover-full" alt="文章封面大图" referrerpolicy="no-referrer" />
+    </div>
+  </div>
 
   <script type="module" src="editor.js"></script>
 </body>

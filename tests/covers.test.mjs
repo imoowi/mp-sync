@@ -186,7 +186,7 @@ test('搜狐号：封面上传到搜狐图床，并写入草稿 cover', async ()
     throw new Error(`unexpected fetch ${url}`);
   };
 
-  const r = await sohu.publish({ title: 't', markdown: 'm', html: '<p>m</p>', images: [COVER] });
+  const r = await sohu.publish({ title: 't', markdown: 'm', html: '<p>m</p>', cover: COVER, images: [COVER] });
   assert.equal(r.id, 12);
   assert.match(r.note, /已转存 1 张图片/);
 });

@@ -1,8 +1,8 @@
 # 审核测试说明 / Notes for Certification
 
 产品：公众号文章同步助手
-版本：0.2.8
-更新日期：2026-12-20
+版本：0.4.3
+更新日期：2026-12-23
 
 > 提交前请把所有 `<...>` 占位符替换为真实内容。
 > 下面的英文部分可以直接粘贴到 Chrome Web Store / Microsoft Partner Center 的
@@ -47,7 +47,7 @@ The extension never publishes content automatically.
 2. 打开测试公众号文章：`<PUBLIC_WECHAT_ARTICLE_URL>`。
 3. 点击工具栏中的扩展图标，或使用页面右侧的“公众号文章同步助手”面板。
 4. 点击“去同步”。
-5. 确认编辑页显示文章标题、摘要、正文预览和图片数量。
+5. 确认编辑页显示文章封面、标题、摘要、正文预览和图片数量。
 6. 修改标题或正文，等待自动保存，确认“已保存”状态出现。
 7. 点击“同步到平台”，确认平台列表和登录状态正常显示。
 
@@ -92,7 +92,7 @@ The extension never publishes content automatically.
 
 ```text
 Product: 公众号文章同步助手 (WeChat Article Draft Sync)
-Version: 0.2.8
+Version: 0.4.3
 
 Purpose
 This extension helps a user move an article they are authorized to use from a WeChat
@@ -108,7 +108,7 @@ Recommended test flow
 1. Install the extension and open this public article:
    <PUBLIC_WECHAT_ARTICLE_URL>
 2. Click the extension icon, then click “去同步” (Go to sync).
-3. Verify that the title, summary, body preview, and image count are extracted.
+3. Verify that the cover, title, summary, body preview, and image count are displayed.
 4. Edit the title or body and verify that the change is saved locally.
 5. Click “同步到平台” (Sync to platforms) and select one test platform.
 6. Click “同步为草稿” (Save as draft), then open the returned draft link.
@@ -140,6 +140,8 @@ Permissions
 - clipboardWrite: to copy article content to the clipboard only when automatic filling
   fails, so the user can paste it manually.
 - declarativeNetRequestWithHostAccess: see the header explanation below.
+- optional host permissions: not granted at install time. The extension asks only for the specific AI
+  endpoint domain entered by the user when they save or test their own AI configuration.
 
 Host permissions are used only for the corresponding platform accounts and their
 image-storage endpoints. A complete per-host matrix is provided in docs/permissions.md
@@ -160,6 +162,8 @@ Data handling
 - Platform cookies/localStorage are read only for login/CSRF purposes.
 - Data is sent to a platform only after the user selects it and clicks
   “同步为草稿”.
+- The optional AI assistant sends user-selected content only to the AI endpoint configured by the user,
+  and only when the user explicitly runs an AI action. Results require confirmation before applying.
 
 Known limitations
 - Platform APIs are unofficial and may change without notice.
@@ -177,14 +181,14 @@ Contact: simpleyuan@gmail.com
 ## 四、中文审核备注（备用）
 
 ```text
-产品：公众号文章同步助手 0.2.8
+产品：公众号文章同步助手 0.4.3
 用途：将用户有权使用的微信公众号文章，在用户主动选择平台后保存为用户本人账号下的草稿，或在编辑器内填写内容后交由用户自行检查发布。
 
 隐私政策：https://imoowi.github.io/mp-sync-privacy.html
 
 测试步骤：
 1. 打开公开测试文章：<PUBLIC_WECHAT_ARTICLE_URL>
-2. 点击扩展图标，点击“去同步”，确认标题、摘要、正文和图片数量被读取。
+2. 点击扩展图标，点击“去同步”，确认封面、标题、摘要、正文和图片数量正常显示。
 3. 修改正文，确认本地自动保存。
 4. 点击“同步到平台”，只勾选 CSDN 或今日头条，点击“同步为草稿”。
 5. 打开返回的草稿链接，确认标题、正文和封面。
@@ -199,6 +203,7 @@ CSDN：<CSDN_TEST_USERNAME> / <CSDN_TEST_PASSWORD>
 - Origin/Referer 会话规则仅作用于扩展自身发起、且目标域名已声明的请求
   （tabId = -1），不修改用户正常浏览请求，也不绕过登录。
 - 平台接口为非公开接口，可能随平台改版失效。
+- AI 助手为可选的用户自带 API Key 功能；审核基础流程不需要配置 AI。只有用户主动保存配置并发起生成时，才会访问其填写的 AI 服务域名。
 
 如果审核地区无法访问某平台，请使用演示视频：<YOUTUBE_OR_DRIVE_VIDEO_URL>
 联系邮箱：simpleyuan@gmail.com

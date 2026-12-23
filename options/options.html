@@ -1,16 +1,128 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8" /><title>公众号文章同步助手 设置</title>
-<style>
-body{font:14px/1.6 system-ui,sans-serif;max-width:640px;margin:32px auto;padding:0 16px;color:#222}
-fieldset{margin:16px 0;border:1px solid #ddd;border-radius:6px}legend{font-weight:600}
-label{display:block;margin:8px 0}input{width:100%;box-sizing:border-box;padding:6px 8px;margin-top:2px}
-button{padding:6px 16px}.hint{color:#666;font-size:12px}
-</style></head>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>公众号文章同步助手 设置</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      max-width: 780px; margin: 32px auto; padding: 0 18px 48px;
+      font: 14px/1.65 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; color: #1f2329; background: #f5f6f7;
+    }
+    h1 { margin: 0 0 6px; color: #07c160; font-size: 24px; }
+    .version { color: #8a919f; font-size: 12px; font-weight: 400; }
+    .page-hint { margin: 0 0 18px; color: #646a73; }
+    .card { margin: 16px 0; padding: 18px; border: 1px solid #e5e6eb; border-radius: 10px; background: #fff; }
+    .card h2 { margin: 0 0 6px; font-size: 18px; }
+    .hint { margin: 0 0 14px; color: #646a73; font-size: 12px; }
+    fieldset { margin: 14px 0; padding: 0; border: 0; }
+    fieldset.subcard { padding: 12px; border: 1px solid #e5e6eb; border-radius: 8px; background: #fbfcff; }
+    legend { margin-bottom: 6px; font-weight: 600; }
+    label { display: block; margin: 10px 0; }
+    input, select { width: 100%; margin-top: 4px; padding: 7px 9px; border: 1px solid #d9dde3; border-radius: 6px; font: inherit; background: #fff; }
+    input:focus, select:focus { outline: 2px solid rgba(7, 193, 96, .18); border-color: #07c160; }
+    .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0 12px; }
+    .check { display: flex; align-items: center; gap: 8px; color: #4e5969; }
+    .check input { width: auto; margin: 0; }
+    .row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    button { padding: 7px 16px; border: 1px solid #d9dde3; border-radius: 6px; background: #fff; color: #1f2329; cursor: pointer; }
+    button:hover { border-color: #07c160; color: #087f4b; }
+    button.primary { border-color: #07c160; background: #07c160; color: #fff; }
+    button.primary:hover { color: #fff; background: #06ad56; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .msg { color: #8a919f; font-size: 13px; }
+    .msg.ok { color: #078244; }
+    .msg.error { color: #d92d20; }
+    .platform-link { display: inline-block; margin-bottom: 4px; color: #087f4b; font-size: 12px; }
+    @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
 <body>
-<h2>需要令牌的平台</h2>
-<p class="hint">令牌只保存在本机浏览器，在验证账号或同步时发送给对应平台。</p>
-<form id="form"></form>
-<button id="save">保存</button> <span id="msg"></span>
-<script type="module" src="options.js"></script>
-</body></html>
+  <h1>公众号文章同步助手 <span id="version" class="version"></span></h1>
+  <p class="page-hint">配置只保存在当前浏览器。请使用你自己的 API Key，并确认所发送的文章内容符合服务商的使用条款。</p>
+
+  <section class="card">
+    <h2>AI 助手</h2>
+    <p class="hint">扩展不经过开发者服务器，编辑页只把你的选区或正文发送到你在这里配置的 AI 服务。未勾选“记住 API Key”时，密钥仅在本次浏览器会话中保存。</p>
+    <div class="grid">
+      <label>服务预设
+        <select id="ai-preset"></select>
+      </label>
+      <label>接口格式
+        <select id="ai-style">
+          <option value="chat">OpenAI 兼容 Chat Completions</option>
+          <option value="responses">OpenAI Responses API</option>
+        </select>
+      </label>
+    </div>
+    <label>服务地址
+      <input id="ai-base" type="url" spellcheck="false" placeholder="https://api.example.com/v1" />
+    </label>
+    <label>模型
+      <input id="ai-model" type="text" spellcheck="false" placeholder="填写服务商提供的模型 ID" />
+    </label>
+    <div class="grid">
+      <label>API Key
+        <input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-..." />
+      </label>
+      <label>温度（0～2）
+        <input id="ai-temp" type="number" min="0" max="2" step="0.1" value="0.7" />
+      </label>
+    </div>
+    <label class="check">
+      <input id="ai-remember" type="checkbox" />
+      在本机浏览器记住 API Key（关闭浏览器后仍保留；不勾选则只保存到本次会话）
+    </label>
+    <fieldset class="subcard">
+      <legend>AI 封面生成（可选）</legend>
+      <p class="hint">DeepSeek 等文本模型可使用“设计排版”模式：模型只负责设计标题、配色和版式，浏览器本地绘制封面。只有图片生成 API 模式才需要填写图片模型。</p>
+      <div class="grid">
+        <label>封面生成方式
+          <select id="ai-image-mode">
+            <option value="design">文本模型设计 + 本地排版（DeepSeek 可用）</option>
+            <option value="images">图片生成 API（需 gpt-image 等模型）</option>
+          </select>
+        </label>
+        <label>封面尺寸
+          <select id="ai-image-size">
+            <option value="1024x1024">1024 × 1024 方图</option>
+            <option value="1536x1024">1536 × 1024 横图</option>
+            <option value="1024x1536">1024 × 1536 竖图</option>
+          </select>
+        </label>
+      </div>
+      <p id="ai-image-design-hint" class="hint">设计排版模式复用上方文本模型、服务地址和 API Key，不会调用图片生成接口。</p>
+      <div id="ai-image-api-fields">
+        <label>封面图片模型
+          <input id="ai-image-model" type="text" spellcheck="false" placeholder="例如 gpt-image-1" />
+        </label>
+        <label>图片服务地址（可选）
+          <input id="ai-image-base" type="url" spellcheck="false" placeholder="留空则复用上方 AI 服务地址" />
+        </label>
+        <label>图片 API Key（可选）
+          <input id="ai-image-key" type="password" autocomplete="off" spellcheck="false" placeholder="留空则复用上方 API Key" />
+        </label>
+      </div>
+    </fieldset>
+    <div class="row">
+      <button id="ai-save" class="primary" type="button">保存 AI 配置</button>
+      <button id="ai-test" type="button">测试连接</button>
+      <span id="ai-msg" class="msg"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>需要令牌的平台</h2>
+    <p class="hint">平台令牌只保存在本机浏览器，在验证账号或同步时发送给对应平台。</p>
+    <form id="form"></form>
+    <div class="row">
+      <button id="save" class="primary" type="button">保存平台配置</button>
+      <span id="msg" class="msg"></span>
+    </div>
+  </section>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>
