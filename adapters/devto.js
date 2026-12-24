@@ -1,20 +1,36 @@
 import { getConfig, NotConfigured } from '../lib/config.js';
+import { loginFromPage } from '../lib/page-login.js';
 
-// dev.to：官方 API，Markdown 草稿（published: false）
+// dev.to：草稿仍通过官方 API 保存；登录状态优先验证 API Key，没有 Key 时检测浏览器网页会话。
 export default {
   id: 'devto', name: 'dev.to', home: 'https://dev.to/settings/extensions',
   async checkLogin() {
     const { apiKey } = await getConfig('devto');
-    if (!apiKey?.trim()) return null;
-    try {
-      const user = await api('/users/me', apiKey.trim());
-      if (!user?.username || !user?.id) throw new Error('dev.to：无法确认 API Key 所属账号');
-      return { name: user.username, accountName: user.name || '', loggedIn: true };
-    } catch (error) {
-      return error.notConfigured
-        ? { name: 'API Key 无效或已撤销', needsConfig: true }
-        : { name: 'API 连接待确认', loginUnknown: true, availability: error.message };
+    const key = apiKey?.trim();
+    let apiError = null;
+    if (key) {
+      try {
+        const user = await api('/users/me', key);
+        if (!user?.username || !user?.id) throw new Error('dev.to：无法确认 API Key 所属账号');
+        return { name: user.username, accountName: user.name || '', loggedIn: true };
+      } catch (error) {
+        apiError = error;
+      }
     }
+    const web = await webSession();
+    if (web) {
+      return {
+        name: web.accountName || '网页已登录', webSession: true, loggedIn: true,
+        needsApiKey: true, ...(apiError ? { apiKeyInvalid: true } : {}),
+      };
+    }
+    if (apiError) {
+      return apiError.notConfigured
+        ? { name: 'API Key 无效或已撤销', needsConfig: true }
+        : { name: 'API 连接待确认', loginUnknown: true, availability: apiError.message };
+    }
+    if (web === undefined) return { name: '网页登录状态待确认', loginUnknown: true, needsApiKey: true };
+    return null;
   },
   async publish(article, prev) {
     const { apiKey } = await getConfig('devto');
@@ -52,6 +68,15 @@ export default {
     return savedResult(result, previousId !== undefined, false, article);
   },
 };
+
+async function webSession() {
+  return loginFromPage({
+    urls: ['https://dev.to/*'],
+    probeUrl: 'https://dev.to/dashboard',
+    loggedInSel: 'a[href="/new"]',
+    loggedOutSel: 'a[href^="/enter"]',
+  });
+}
 
 const validId = (id) => /^[1-9]\d*$/.test(String(id)) && Number.isSafeInteger(Number(id));
 const normalize = (value) => typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim() : null;

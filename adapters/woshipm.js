@@ -3,15 +3,11 @@ import { rehostImages, imageNote, fetchImage } from '../lib/images.js';
 
 // 人人都是产品经理：草稿接口直接保存（HTML）；图片上传需要页面里的 jltoken
 async function session() {
-  const html = await request('https://www.woshipm.com/writing', { type: 'text' });
-  const uid = (html.match(/var\s+userSettings\s*=\s*\{[^}]*"uid"\s*:\s*"(\d+)"/) || [])[1];
+  const html = await request('https://www.woshipm.com/new', { type: 'text' });
+  if (!/"is_user_logged_in"\s*:\s*"1"/.test(html)) return null;
+  const uid = (html.match(/"user_id"\s*:\s*"(\d+)"/) || [])[1] || '';
   const jltoken = (html.match(/"jltoken"\s*:\s*"([^"]+)"/) || [])[1] || '';
-  if (!uid) return null;
-  const r = await request(`https://www.woshipm.com/api2/user/profile?uid=${uid}`, {
-    headers: { 'X-Requested-With': 'XMLHttpRequest' },
-  });
-  const u = r?.RESULT?.userInfoVo;
-  return r?.CODE === 200 && u?.uid ? { uid, jltoken, name: u.nickName || '' } : null;
+  return { uid, jltoken, name: '' };
 }
 
 async function uploadImage(src, jltoken) {
@@ -25,7 +21,7 @@ async function uploadImage(src, jltoken) {
     form,
     headers: {
       Origin: 'https://www.woshipm.com',
-      Referer: 'https://www.woshipm.com/writing',
+      Referer: 'https://www.woshipm.com/new',
       ...(jltoken ? { jlstar: `Bearer ${jltoken}` } : {}),
     },
   });
@@ -37,7 +33,7 @@ async function uploadImage(src, jltoken) {
 export default {
   id: 'woshipm',
   name: '人人都是产品经理',
-  home: 'https://www.woshipm.com/writing',
+  home: 'https://www.woshipm.com/new',
 
   async checkLogin() {
     try {
@@ -63,7 +59,11 @@ export default {
     }
     const r = await request('https://www.woshipm.com/wp-admin/admin-ajax.php', {
       method: 'POST',
-      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        Origin: 'https://www.woshipm.com',
+        Referer: 'https://www.woshipm.com/new',
+      },
       form: { action: 'add_draft', post_title: article.title, post_content: html },
       type: 'text',
     });
@@ -76,7 +76,7 @@ export default {
     if (!data.post_id) throw new Error(data.error || '人人都是产品经理保存草稿失败');
     return {
       id: String(data.post_id),
-      url: data.url || `https://www.woshipm.com/writing?pid=${data.post_id}`,
+      url: data.url || `https://www.woshipm.com/new?post_id=${data.post_id}`,
       note: imageNote(images),
     };
   },

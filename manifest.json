@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "公众号文章同步助手",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "一键把微信公众号文章保存为其他内容平台草稿，支持 Mermaid、AI 润色和草稿链接。",
   "icons": {
     "16": "icons/icon16.png",

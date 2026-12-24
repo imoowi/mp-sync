@@ -3,8 +3,9 @@ import { loginFromPage } from '../lib/page-login.js';
 import { saveWebDraft } from '../lib/web-drafts.js';
 
 const loginMarkers = {
-  loggedInSel: '.postArticle-content[contenteditable="true"]',
-  loggedOutSel: 'a[href*="/m/signin"]',
+  // 已登录的 Medium 任意页面都有个人菜单入口；文章编辑页额外保留正文可编辑区标记。
+  loggedInSel: 'a[href^="/me/stories"], a[href^="/me/stats"], .postArticle-content[contenteditable="true"]',
+  loggedOutSel: 'a[href*="/m/signin"], input[type="email"]',
 };
 
 export default {
@@ -23,11 +24,11 @@ export default {
     } catch (error) {
       if (/HTTP 401/.test(error.message)) return null;
     }
-    // Medium 会对扩展后台请求返回 Cloudflare 403。此兜底只读取已经打开的标签页，不新建页面。
+    // Medium 会对扩展后台请求返回 Cloudflare 403。优先读取已打开标签页；没有时临时访问 /me 用浏览器 Cookie 判断。
     if (globalThis.chrome?.tabs) {
       const existing = await loginFromPage({
         urls: ['https://medium.com/*'],
-        probeUrl: null,
+        probeUrl: 'https://medium.com/me',
         ...loginMarkers,
       });
       if (existing !== undefined) return existing;

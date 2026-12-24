@@ -226,6 +226,39 @@ const handlers = {
       .map(({ id, name, home }) => ({ id, name, home }));
   },
 
+  async readWechat({ tabId } = {}) {
+    let id = tabId;
+    if (id == null) {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      id = tab?.id;
+    }
+    const tab = id == null ? null : await chrome.tabs.get(id).catch(() => null);
+    if (!tab?.url?.startsWith('https://mp.weixin.qq.com/')) {
+      return { error: '请在微信公众号文章页（mp.weixin.qq.com）打开本插件' };
+    }
+    try {
+      const [{ result }] = await chrome.scripting.executeScript({
+        target: { tabId: id },
+        files: ['content/wechat.js'],
+      });
+      return result || { error: '读取文章失败' };
+    } catch (error) {
+      return { error: error.message || '读取文章失败' };
+    }
+  },
+
+  async openTab({ url } = {}) {
+    if (typeof url !== 'string' || !url) throw new Error('缺少要打开的地址');
+    return chrome.tabs.create({ url });
+  },
+
+  async activateTab({ tabId } = {}) {
+    if (tabId == null) throw new Error('缺少标签页 ID');
+    const tab = await chrome.tabs.update(tabId, { active: true });
+    await chrome.windows.update(tab.windowId, { focused: true });
+    return { ok: true };
+  },
+
   async checkLogin({ id }) {
     try {
       return await adapters[id].checkLogin();
@@ -352,7 +385,7 @@ chrome.action.onClicked.addListener(async (tab) => {
   }
 });
 
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+function onChromeMessage(msg, sender, sendResponse) {
   if (msg.type === 'currentTabId') {
     sendResponse(sender.tab?.id);
     return false;
@@ -361,4 +394,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!h) return false;
   h(msg).then(sendResponse);
   return true;
-});
+}
+
+// Firefox 的 browser.runtime.onMessage 通过 Promise 返回异步响应，不识别 Chrome 的 return true。
+const onMessage = globalThis.browser
+  ? async (msg, sender) => {
+    if (msg.type === 'currentTabId') {
+      if (sender.tab?.id != null) return sender.tab.id;
+      const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+      return tab?.id ?? null;
+    }
+    return handlers[msg.type]?.(msg);
+  }
+  : onChromeMessage;
+
+chrome.runtime.onMessage.addListener(onMessage);

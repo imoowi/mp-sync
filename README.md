@@ -8,7 +8,7 @@
 
 ![公众号文章同步助手界面](pic/ScreenShot_2026-11-18_221755_274@2x.png)
 
-这是一个开源的 Microsoft Edge / Google Chrome Manifest V3 扩展。它没有开发者服务器，文章、编辑内容和同步记录只保存在浏览器本地；只有在你主动选择平台并点击“同步为草稿”后，数据才会发送到对应平台。
+这是一个开源的 Manifest V3 扩展，支持 Microsoft Edge、Google Chrome，并提供 Firefox 兼容构建。它没有开发者服务器，文章、编辑内容和同步记录只保存在浏览器本地；只有在你主动选择平台并点击“同步为草稿”后，数据才会发送到对应平台。
 
 > 扩展只保存草稿，不会自动发布，也不会绕过平台登录、验证码或访问限制。
 
@@ -50,8 +50,9 @@
 每个同步打开的标签页右上角会显示悬浮进度卡，持续提示当前平台、正在执行的步骤和百分比；
 完成、等待用户操作或失败时会切换为对应状态，用户可以关闭提示卡后直接在当前页面继续操作。
 
-dev.to 使用 [官方 Forem API](https://developers.forem.com/api/v1)：在
+dev.to 草稿使用 [官方 Forem API](https://developers.forem.com/api/v1)：在
 [dev.to 设置](https://dev.to/settings/extensions) 中获取 API Key，填写到扩展设置并保存。
+登录状态会优先验证 API Key；没有配置 Key 时通过浏览器里的 dev.to 网页会话检测，显示“网页已登录”，但仍需配置 API Key 才能保存草稿。
 浏览器登录不能替代 API Key。扩展验证令牌所属账号，以 Markdown 创建未发布草稿，
 保存成功后不再做服务器二次回读，直接返回该草稿的 `/edit` 编辑页。再次同步仅更新仍属于
 当前账号的未发布草稿；已发布或删除的旧稿不会被覆盖。dev.to 限制同一标题在五分钟内重复创建，
@@ -106,6 +107,10 @@ Notion 使用网页登录，在私人区域新建页面并自动保存，不要�
 
 在浏览器扩展管理页选择“加载解压缩的扩展”，直接选择本仓库根目录即可。项目不需要安装依赖或执行构建。
 
+### Firefox 测试版
+
+运行 `npm run pack:firefox` 生成 `dist/firefox/` 和 `dist/gzh-sync-firefox-<version>.zip`。Firefox 打开 `about:debugging#/runtime/this-firefox`，点击“临时加载附加组件”，选择 `dist/firefox/manifest.json`。临时扩展在 Firefox 重启后失效；正式安装需要提交 AMO 审核并签名。
+
 ## 使用
 
 1. 打开任意 `https://mp.weixin.qq.com/s/...` 文章。
@@ -150,6 +155,7 @@ npm test
 ```bash
 npm test          # 运行全部测试
 npm run pack      # 自检并生成 dist/gzh-sync-<version>.zip
+npm run pack:firefox  # 自检并生成 Firefox 目录与 dist/gzh-sync-firefox-<version>.zip
 npm run icons     # 重新生成插件图标
 ```
 

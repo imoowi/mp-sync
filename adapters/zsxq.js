@@ -65,7 +65,18 @@ async function loginFromOpenTabs() {
       if (user === null) loggedOut = true;
     } catch { /* 页面加载中或注入失败时保留未知状态 */ }
   }
-  return loggedOut ? null : undefined;
+  if (loggedOut) return null;
+  // 用户可能已登录但关闭了知识星球页面：临时打开首页，在页面主环境用同一套 Cookie 读取当前账号。
+  let probe;
+  try {
+    probe = await openTab('https://wx.zsxq.com/');
+    const user = await runInTab(probe.id, readZsxqPageUser, [], 'MAIN');
+    return user === undefined ? undefined : user;
+  } catch {
+    return undefined;
+  } finally {
+    if (probe?.id != null) chrome.tabs.remove(probe.id).catch(() => {});
+  }
 }
 
 export default {

@@ -114,6 +114,37 @@ test('Medium 的 Cloudflare 403 不会误报为未登录', async () => {
   assert.equal(result.name, '网页登录状态待确认');
 });
 
+test('Medium 后台接口被 Cloudflare 拦截时临时打开 /me 读取网页登录态', async () => {
+  globalThis.fetch = async () => response('Just a moment...', { status: 403 });
+  const calls = [];
+  globalThis.chrome = {
+    tabs: {
+      query: async () => [],
+      create: async ({ url }) => {
+        calls.push(['create', url]);
+        return { id: 12, status: 'complete', url: 'https://medium.com/@tester' };
+      },
+      get: async () => ({ id: 12, status: 'complete', url: 'https://medium.com/@tester' }),
+      remove: async (id) => { calls.push(['remove', id]); },
+      onUpdated: { addListener() {}, removeListener() {} },
+    },
+    scripting: {
+      executeScript: async ({ world, target, args }) => {
+        calls.push(['inject', world, target.tabId, args?.[0]?.loggedInSel]);
+        return [{ result: { name: '已登录', accountName: '', loggedIn: true } }];
+      },
+    },
+  };
+  const result = await medium.checkLogin();
+  assert.equal(result.name, '已登录');
+  assert.equal(result.loggedIn, true);
+  assert.deepEqual(calls, [
+    ['create', 'https://medium.com/me'],
+    ['inject', 'ISOLATED', 12, 'a[href^="/me/stories"], a[href^="/me/stats"], .postArticle-content[contenteditable="true"]'],
+    ['remove', 12],
+  ]);
+});
+
 test('知识星球接口偶发 401 时，从已打开页面补读当前账号', async () => {
   globalThis.fetch = async () => response({ succeeded: false, error: 'Unauthorized' }, { status: 401 });
   globalThis.chrome = {
@@ -130,4 +161,35 @@ test('知识星球接口偶发 401 时，从已打开页面补读当前账号', 
   const result = await zsxq.checkLogin();
   assert.equal(result.name, '星球用户');
   assert.equal(result.loggedIn, true);
+});
+
+test('知识星球未打开页面时临时打开首页读取网页登录态', async () => {
+  globalThis.fetch = async () => response({ succeeded: false, error: 'Unauthorized' }, { status: 401 });
+  const calls = [];
+  globalThis.chrome = {
+    tabs: {
+      query: async () => [],
+      create: async ({ url }) => {
+        calls.push(['create', url]);
+        return { id: 9, status: 'complete', url: 'https://wx.zsxq.com/group/123' };
+      },
+      get: async () => ({ id: 9, status: 'complete', url: 'https://wx.zsxq.com/group/123' }),
+      remove: async (id) => { calls.push(['remove', id]); },
+      onUpdated: { addListener() {}, removeListener() {} },
+    },
+    scripting: {
+      executeScript: async ({ world, target }) => {
+        calls.push(['inject', world, target.tabId]);
+        return [{ result: { name: '星球用户', loggedIn: true } }];
+      },
+    },
+  };
+  const result = await zsxq.checkLogin();
+  assert.equal(result.name, '星球用户');
+  assert.equal(result.loggedIn, true);
+  assert.deepEqual(calls, [
+    ['create', 'https://wx.zsxq.com/'],
+    ['inject', 'MAIN', 9],
+    ['remove', 9],
+  ]);
 });

@@ -26,6 +26,11 @@ test('未配置令牌：checkLogin 返回 null，publish 抛 notLoggedIn', async
   for (const a of [devto, hashnode, notion, yuque]) {
     setup({}, () => ({}));
     if (a.id === 'hashnode') assert.equal((await a.checkLogin()).needsConfig, true);
+    else if (a.id === 'devto') {
+      const user = await a.checkLogin();
+      assert.equal(user.loginUnknown, true);
+      assert.equal(user.needsApiKey, true);
+    }
     else assert.equal(await a.checkLogin(), null, a.id);
     await assert.rejects(a.publish(article), (e) => e.notLoggedIn === true, a.id);
     assert.equal(calls.length, 0, a.id + ' 未配置时不应发请求');

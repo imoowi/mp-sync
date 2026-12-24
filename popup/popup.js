@@ -6,6 +6,17 @@ import { bumpUsage, movePlatformRelative, orderPlatforms, usageFromDrafts } from
 const $ = (s) => document.querySelector(s);
 $('#app-version').textContent = 'v' + chrome.runtime.getManifest().version;
 const send = (msg) => chrome.runtime.sendMessage(msg);
+const openUrl = (url) => chrome.tabs?.create
+  ? chrome.tabs.create({ url })
+  : send({ type: 'openTab', url });
+const activateTab = async (tabId) => {
+  if (chrome.tabs?.update && chrome.windows?.update) {
+    const tab = await chrome.tabs.update(tabId, { active: true });
+    return chrome.windows.update(tab.windowId, { focused: true });
+  }
+  const result = await send({ type: 'activateTab', tabId });
+  if (!result?.ok) throw new Error(result?.error || '切换标签页失败');
+};
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const availabilityLabel = (value) => {
   if (/入驻资料.*审核|账号.*审核/.test(value)) return '账号审核中';
@@ -32,7 +43,7 @@ const SITES = {
   bilibili: 'https://member.bilibili.com/platform/upload/text',
   sohu: 'https://mp.sohu.com/',
   xueqiu: 'https://mp.xueqiu.com/writeV2',
-  woshipm: 'https://www.woshipm.com/writing',
+  woshipm: 'https://www.woshipm.com/new',
   douyin: 'https://creator.douyin.com/',
   cnblogs: 'https://i.cnblogs.com/',
   tencentcloud: 'https://cloud.tencent.com/developer',
@@ -77,17 +88,23 @@ async function loadArticle() {
     return;
   }
   const embedded = params.has('embed');
-  const tab = embedded
-    ? await chrome.tabs.get(await send({ type: 'currentTabId' }))
-    : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
-  if (!tab?.url?.startsWith('https://mp.weixin.qq.com/')) {
-    $('#status').innerHTML = '<span class="error">请在微信公众号文章页（mp.weixin.qq.com）打开本插件</span>';
-    return;
+  let result;
+  if (embedded) {
+    // Firefox 的网页内扩展 iframe 没有 tabs/scripting API，由后台代为读取当前公众号标签页。
+    const tabId = await send({ type: 'currentTabId' });
+    result = await send({ type: 'readWechat', tabId });
+  } else {
+    const tab = (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+    if (!tab?.url?.startsWith('https://mp.weixin.qq.com/')) {
+      $('#status').innerHTML = '<span class="error">请在微信公众号文章页（mp.weixin.qq.com）打开本插件</span>';
+      return;
+    }
+    const [{ result: injected }] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ['content/wechat.js'],
+    });
+    result = injected;
   }
-  const [{ result }] = await chrome.scripting.executeScript({
-    target: { tabId: tab.id },
-    files: ['content/wechat.js'],
-  });
   if (!result || result.error) {
     $('#status').innerHTML = `<span class="error">${esc(result?.error || '读取文章失败')}</span>`;
     return;
@@ -150,7 +167,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 $('#article').addEventListener('click', async (e) => {
   if (e.target.id === 'edit') {
-    chrome.tabs.create({ url: chrome.runtime.getURL('popup/editor.html') + '?url=' + encodeURIComponent(source.url) });
+    openUrl(chrome.runtime.getURL('popup/editor.html') + '?url=' + encodeURIComponent(source.url));
   } else if (e.target.id === 'revert' && confirm('放弃编辑内容，恢复为公众号原文？')) {
     const draft = (await chrome.storage.local.get(draftKey))[draftKey];
     delete draft.edited;
@@ -196,13 +213,20 @@ async function loadPlatforms() {
     const stateTitle = authenticated
       ? user.availability || ''
       : [user?.name, user?.accountName, user?.availability].filter(Boolean).join('；');
-    setState(p.id, (p.id === 'devto' && !user) || user?.needsConfig
-      ? `<a href="#" data-config="${p.id}">${esc(user?.name || (p.id === 'hashnode' ? '配置博客 ID' : '配置 API Key'))}</a>`
-      : user
-      ? `<span title="${esc(stateTitle)}">${esc(stateText)}</span>${availability ? `<span title="${esc(user.availability)}"> · ${esc(availability)}</span>` : ''}`
-      : `<a href="${p.home}" target="_blank">未登录，去登录</a>`, user ? '' : 'fail');
+    if (p.id === 'devto' && user?.needsApiKey) {
+      const label = user.apiKeyInvalid ? '更新 API Key' : '配置 API Key';
+      setState(p.id, `<span title="${esc(stateTitle)}">${esc(user.name)}</span> · <a href="#" data-config="${p.id}">${label}</a>`, '');
+    } else if (p.id === 'devto' && !user) {
+      setState(p.id, `<a href="${p.home}" target="_blank">未登录，去登录</a> · <a href="#" data-config="${p.id}">配置 API Key</a>`, 'fail');
+    } else {
+      setState(p.id, user?.needsConfig
+        ? `<a href="#" data-config="${p.id}">${esc(user?.name || (p.id === 'hashnode' ? '配置博客 ID' : '配置 API Key'))}</a>`
+        : user
+        ? `<span title="${esc(stateTitle)}">${esc(stateText)}</span>${availability ? `<span title="${esc(user.availability)}"> · ${esc(availability)}</span>` : ''}`
+        : `<a href="${p.home}" target="_blank">未登录，去登录</a>`, user ? '' : 'fail');
+    }
     // 已登录且之前同步过：直接显示上次的草稿链接
-    const last = user && !user.needsConfig && !user.loginUnknown && !user.availability && syncedResults[p.id] && fixUrl(p.id, prevOf(p.id));
+    const last = user && !user.needsConfig && !user.loginUnknown && !user.needsApiKey && !user.availability && syncedResults[p.id] && fixUrl(p.id, prevOf(p.id));
     if (last) showResult(p.id, last);
   });
   syncAllBox();
@@ -423,12 +447,11 @@ $('#platforms').addEventListener('click', async (e) => {
     if (a.dataset.tab) {
       // 切回已填写内容的标签页；若已被关闭，提示重新同步
       const tabId = +a.dataset.tab;
-      chrome.tabs.update(tabId, { active: true })
-        .then((t) => chrome.windows.update(t.windowId, { focused: true }))
+      activateTab(tabId)
         .catch(() => alert('该页面已关闭，填写的内容没有保存，请重新同步'));
       return;
     }
-    chrome.tabs.create({ url: a.href });
+    openUrl(a.href);
   }
 });
 

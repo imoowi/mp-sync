@@ -28,13 +28,56 @@ function setup(respond, key = 'KEY') {
   return calls;
 }
 
-test('dev.to 缺少 API Key 不发送请求，空白令牌同样视为未配置', async () => {
+function mockWebSession(state) {
+  globalThis.chrome.tabs = {
+    query: async () => [],
+    create: async ({ url }) => ({ id: 999, url, status: 'complete' }),
+    get: async () => ({ id: 999, url: 'https://dev.to/dashboard', status: 'complete' }),
+    remove: async () => {},
+    onUpdated: { addListener() {}, removeListener() {} },
+  };
+  globalThis.chrome.scripting = {
+    executeScript: async () => [{ result: state }],
+  };
+}
+
+test('dev.to 缺少 API Key 不发送 API 请求，网页状态未知时显示待确认', async () => {
   for (const key of ['', '   ']) {
     const calls = setup(() => { throw new Error('不应请求'); }, key);
-    assert.equal(await devto.checkLogin(), null);
+    const user = await devto.checkLogin();
+    assert.equal(user.loginUnknown, true);
+    assert.equal(user.needsApiKey, true);
     await assert.rejects(devto.publish(article), (e) => e.notConfigured === true);
     assert.equal(calls.length, 0);
   }
+});
+
+test('dev.to 无 API Key 时可通过浏览器网页会话检测登录', async () => {
+  const calls = setup(() => { throw new Error('不应请求 API'); }, '');
+  mockWebSession({ name: '已登录', accountName: '', loggedIn: true });
+  const user = await devto.checkLogin();
+  assert.equal(user.name, '网页已登录');
+  assert.equal(user.webSession, true);
+  assert.equal(user.loggedIn, true);
+  assert.equal(user.needsApiKey, true);
+  assert.equal(user.apiKeyInvalid, undefined);
+  assert.equal(calls.length, 0);
+});
+
+test('dev.to 网页明确未登录时返回 null', async () => {
+  setup(() => { throw new Error('不应请求 API'); }, '');
+  mockWebSession(null);
+  assert.equal(await devto.checkLogin(), null);
+});
+
+test('dev.to API Key 无效但网页已登录时保留网页登录状态并提示更新 Key', async () => {
+  setup(() => ({ $http: { status: 401, body: { error: 'unauthorized' } } }), 'BAD');
+  mockWebSession({ name: '已登录', accountName: '', loggedIn: true });
+  const user = await devto.checkLogin();
+  assert.equal(user.name, '网页已登录');
+  assert.equal(user.webSession, true);
+  assert.equal(user.needsApiKey, true);
+  assert.equal(user.apiKeyInvalid, true);
 });
 
 test('dev.to 通过 users/me 确认令牌对应账号，不把填写令牌当成已登录', async () => {
