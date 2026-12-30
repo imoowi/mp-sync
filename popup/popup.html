@@ -3,8 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <link rel="stylesheet" href="popup.css" />
+  <link rel="stylesheet" href="../popup/theme.css" />
+  <script type="module" src="../popup/theme.js"></script>
 </head>
-<body>
+<body class="sync-popup">
   <header id="hd">
     <h1>公众号文章同步助手 <span id="app-version" class="version"></span></h1>
 
@@ -16,14 +18,14 @@
 
   <section class="card sync-only">
     <div class="row head">
-      <strong>同步到</strong>
+      <strong>选择平台 <span id="selected-count" role="status"></span></strong>
       <label class="all"><input type="checkbox" id="all" /> 全选</label>
     </div>
     <ul id="platforms"></ul>
   </section>
 
   <button id="sync" class="sync-only" disabled>同步为草稿</button>
-  <p class="tip sync-only">只保存为各平台草稿，请到对应平台确认后发布。</p>
+  <p class="tip sync-only">不会自动发布，部分平台需手动保存。</p>
 
   <script type="module" src="popup.js"></script>
 </body>

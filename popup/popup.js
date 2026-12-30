@@ -151,11 +151,11 @@ function applyDraft(draft) {
   article = a;
   article.summary ||= article.markdown.replace(/[#>*`!\[\]\(\)\-]/g, '').slice(0, 120);
   $('#article').innerHTML = `
-    <div class="title">${esc(article.title)}</div>
-    <div class="meta">${esc(article.author || '')} · ${article.markdown.length} 字符 · ${article.images.length} 张图片
+    <div class="title">${esc(article.title || '未命名文章')}</div>
+    <div class="meta">${article.author ? esc(article.author) + ' · ' : ''}${article.markdown.length} 字符 · ${article.images.length} 张图片
       ${draft?.edited ? '<span class="edited">· 已编辑</span>' : ''}</div>
     ${syncMode ? '' : `<div class="article-actions">
-      <button id="edit" class="small">去同步</button>
+      <button id="edit" class="small">编辑并同步</button>
       ${draft?.edited ? '<button id="revert" class="small ghost">恢复原文</button>' : ''}
     </div>`}`;
   updateButton();
@@ -309,7 +309,10 @@ function checked() {
 }
 
 function syncAllBox() {
-  $('#all').checked = checked().length === platforms.length;
+  const count = checked().length;
+  $('#all').checked = count > 0 && count === platforms.length;
+  $('#all').indeterminate = count > 0 && count < platforms.length;
+  $('#selected-count').textContent = `已选 ${count} / ${platforms.length}`;
 }
 
 function updateButton() {
@@ -325,6 +328,7 @@ $('#platforms').addEventListener('change', () => {
 
 $('#all').addEventListener('change', (e) => {
   document.querySelectorAll('#platforms input[type="checkbox"]').forEach((i) => (i.checked = e.target.checked));
+  syncAllBox();
   chrome.storage.local.set({ selected: checked() });
   updateButton();
 });

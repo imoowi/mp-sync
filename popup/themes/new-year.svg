@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="530" height="80" viewBox="130 0 530 80">
+  <defs>
+    <linearGradient id="silk" x2="0.8" y2="0.5">
+      <stop stop-color="#ff984e" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ff9941" stop-opacity=".74"/>
+    </linearGradient>
+    <path id="star" d="M0-5Q0 0 4 0Q0 0 0 5Q0 0-4 0Q0 0 0-5" fill="#ffe7a4"/>
+    <g id="ray" stroke-linecap="round" fill="none">
+      <path d="M0-8V-32M0-38v-2M4-15l3-12" stroke="#ffda83" stroke-width="1.35"/>
+      <path d="M0-4V-6M4-34l1-7" stroke="#fff6c3"/>
+    </g>
+    <g id="quarter">
+      <use xlink:href="#ray"/><use xlink:href="#ray" transform="rotate(22.5)"/>
+      <use xlink:href="#ray" transform="rotate(45)"/><use xlink:href="#ray" transform="rotate(67.5)"/>
+    </g>
+    <g id="burst">
+      <use xlink:href="#quarter"/><use xlink:href="#quarter" transform="rotate(90)"/>
+      <use xlink:href="#quarter" transform="rotate(180)"/><use xlink:href="#quarter" transform="rotate(270)"/>
+      <use xlink:href="#star"/>
+    </g>
+  </defs>
+  <use xlink:href="#burst" transform="translate(380 30) scale(1.12)"/>
+  <use xlink:href="#burst" transform="translate(252 51) scale(.65)" opacity=".8"/>
+  <use xlink:href="#burst" transform="translate(497 15) scale(.48)"/>
+  <use xlink:href="#star" x="145" y="26"/><use xlink:href="#star" x="206" y="53"/>
+  <use xlink:href="#star" x="307" y="18"/><use xlink:href="#star" x="442" y="40"/>
+  <use xlink:href="#star" x="559" y="12"/><use xlink:href="#star" x="320" y="56"/>
+  <path fill="url(#silk)" d="M0 80 Q127 19 282 64 T660 20V80Z"/>
+  <path fill="#a40925" opacity=".54" d="M62 80Q200 37 338 65T660 40V80Z"/>
+  <path stroke="#ffdc91" stroke-width=".9" fill="none" d="M90 80Q172 42 326 69T660 31M258 80Q390 78 504 48T660 62"/>
+  <path fill="url(#silk)" d="M310 80Q491 15 660 79Z"/>
+</svg>

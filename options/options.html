@@ -5,43 +5,81 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>公众号文章同步助手 设置</title>
   <style>
-    :root { color-scheme: light; }
+    :root { color-scheme: light; accent-color: #087c53; }
     * { box-sizing: border-box; }
     body {
       max-width: 780px; margin: 32px auto; padding: 0 18px 48px;
-      font: 14px/1.65 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; color: #1f2329; background: #f5f6f7;
+      font: 14px/1.65 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; color: #1f2329; background: #f2f6f4;
     }
-    h1 { margin: 0 0 6px; color: #07c160; font-size: 24px; }
-    .version { color: #8a919f; font-size: 12px; font-weight: 400; }
+    h1 { margin: 0 0 6px; display: flex; align-items: center; gap: 10px; color: #192f29; font-size: 21px; }
+    .version { color: #60716c; font-size: 12px; font-weight: 400; }
     .page-hint { margin: 0 0 18px; color: #646a73; }
-    .card { margin: 16px 0; padding: 18px; border: 1px solid #e5e6eb; border-radius: 10px; background: #fff; }
+    .card { margin: 16px 0; padding: clamp(14px, 3vw, 26px); border: 1px solid #dce5e1; border-radius: 14px; background: #fff; }
     .card h2 { margin: 0 0 6px; font-size: 18px; }
     .hint { margin: 0 0 14px; color: #646a73; font-size: 12px; }
-    fieldset { margin: 14px 0; padding: 0; border: 0; }
-    fieldset.subcard { padding: 12px; border: 1px solid #e5e6eb; border-radius: 8px; background: #fbfcff; }
+    fieldset { min-width: 0; margin: 14px 0; padding: 0; border: 0; }
+    fieldset.subcard { padding: 12px; border: 1px solid #dce5e1; border-radius: 8px; background: #f7faf8; }
     legend { margin-bottom: 6px; font-weight: 600; }
-    label { display: block; margin: 10px 0; }
-    input, select { width: 100%; margin-top: 4px; padding: 7px 9px; border: 1px solid #d9dde3; border-radius: 6px; font: inherit; background: #fff; }
-    input:focus, select:focus { outline: 2px solid rgba(7, 193, 96, .18); border-color: #07c160; }
+    label { min-width: 0; display: block; margin: 10px 0; }
+    input, select { width: 100%; margin-top: 4px; padding: 9px 12px; min-width: 0; color: inherit; border: 1px solid #d9dde3; border-radius: 6px; font: inherit; background: #fff; }
+    input:focus, select:focus { outline: 2px solid rgba(7, 193, 96, .18); border-color: #087c53; }
     .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0 12px; }
     .check { display: flex; align-items: center; gap: 8px; color: #4e5969; }
     .check input { width: auto; margin: 0; }
     .row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-    button { padding: 7px 16px; border: 1px solid #d9dde3; border-radius: 6px; background: #fff; color: #1f2329; cursor: pointer; }
-    button:hover { border-color: #07c160; color: #087f4b; }
-    button.primary { border-color: #07c160; background: #07c160; color: #fff; }
-    button.primary:hover { color: #fff; background: #06ad56; }
+    button { font: inherit; padding: 7px 16px; border: 1px solid #d9dde3; border-radius: 6px; background: #fff; color: #1f2329; cursor: pointer; }
+    button:hover { border-color: #087c53; color: #087f4b; }
+    button.primary { border-color: #087c53; background: #087c53; color: #fff; }
+    button.primary:hover { color: #fff; background: #056341; }
     button:disabled { opacity: .55; cursor: wait; }
-    .msg { color: #8a919f; font-size: 13px; }
+    .msg { color: #60716c; font-size: 13px; }
     .msg.ok { color: #078244; }
     .msg.error { color: #d92d20; }
     .platform-link { display: inline-block; margin-bottom: 4px; color: #087f4b; font-size: 12px; }
+    .card h2 { display: flex; align-items: center; gap: 9px; }
+    .card h2::before { content: ""; width: 4px; height: 18px; border-radius: 2px; background: #087c53; }
+    .row { border-top: 1px solid #dce5e1; padding-top: 16px; }
     @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
   </style>
+  <link rel="stylesheet" href="../popup/theme.css" />
+  <script type="module" src="../popup/theme.js"></script>
 </head>
 <body>
-  <h1>公众号文章同步助手 <span id="version" class="version"></span></h1>
+  <h1><img src="../icons/icon32.png" width="32" height="32" alt="" />公众号文章同步助手设置 <span id="version" class="version"></span></h1>
+  <div class="festival-banner">
+    <time></time><strong></strong><span></span>
+  </div>
   <p class="page-hint">配置只保存在当前浏览器。请使用你自己的 API Key，并确认所发送的文章内容符合服务商的使用条款。</p>
+
+  <section id="appearance" class="card">
+    <div>
+      <h2><label for="theme-mode">界面主题</label></h2>
+      <p class="hint" id="current-theme"></p>
+    </div>
+    <select id="theme-mode">
+      <option value="auto">自动跟随节日</option>
+      <option value="classic">经典 · 清新绿</option>
+    </select>
+    <details id="festival-manager">
+      <summary>节日管理</summary>
+      <p class="hint">自动模式按本地日期切换。提前 0～7 天展示，节日当天起再持续 1～30 天。预览仅在本页生效。</p>
+      <form id="festival-form">
+        <div class="festival-row column-head"><span>启用</span><span>节日与日期</span><span>提前天数</span><span>持续天数</span><span>效果</span></div>
+        <div id="festival-list"></div>
+        <div class="row">
+          <button class="primary" type="submit">保存节日配置</button>
+          <button type="button" id="reset-festivals">恢复默认设置</button>
+        </div>
+      </form>
+    </details>
+    <span id="theme-status" role="status"></span>
+    <dialog id="theme-preview" aria-labelledby="preview-name">
+      <h2 id="preview-name"></h2>
+      <div class="festival-banner"><time></time><strong></strong><span></span></div>
+      <p id="preview-range"></p>
+      <button type="button" class="primary" id="end-preview">关闭预览</button>
+    </dialog>
+  </section>
 
   <section class="card">
     <h2>AI 助手</h2>

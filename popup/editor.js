@@ -23,7 +23,7 @@ const mermaidImageMap = new Map();
 async function load() {
   draft = (await chrome.storage.local.get(key))[key];
   if (!draft) {
-    document.body.innerHTML = '<p style="padding:40px;text-align:center">没有找到要编辑的文章，请在公众号文章页的同步面板中点击「编辑文章」打开。</p>';
+    document.body.innerHTML = '<p style="padding:40px;text-align:center">没有找到要编辑的文章，请在公众号文章页的同步面板中点击「编辑并同步」打开。</p>';
     return;
   }
   mermaidImageMap.clear();
@@ -98,6 +98,7 @@ let timer;
 let mermaidLoader = null;
 let mermaidRenderVersion = 0;
 function preview() {
+  $('#char-count').textContent = md.value.length.toLocaleString() + ' 字符';
   clearTimeout(timer);
   timer = setTimeout(() => {
     const previewEl = $('#preview');

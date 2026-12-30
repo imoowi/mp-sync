@@ -1,0 +1,76 @@
+.theme-link { padding: 5px 8px; color: #465e57; font-size: 13px; text-decoration: none; }
+.theme-link:hover { text-decoration: underline; }
+#appearance { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+#appearance label, #appearance .hint { margin: 0; }
+#theme-mode { width: auto; min-width: 170px; margin: 0; }
+#theme-status { color: #60716c; font-size: 12px; }
+#theme-status:empty { display: none; }
+#festival-manager { width: 100%; border-top: 1px solid #e8e8e8; padding-top: 12px; }
+#festival-manager summary { font-weight: 600; cursor: pointer; }
+#festival-manager[open] summary { margin-bottom: 6px; }
+.festival-row {
+  display: grid; align-items: center; text-align: center; gap: 8px;
+  grid-template-columns: 44px 1fr 90px 90px 68px; border-bottom: 1px solid #eee; padding: 9px 0;
+}
+.festival-row input { margin: 0; padding: 6px; text-align: center; }
+.festival-row input[type=checkbox] { width: 16px; height: 16px; justify-self: center; cursor: pointer; }
+.festival-row > :nth-child(2) { text-align: left; }
+.festival-row b { border-left: 3px solid; padding-left: 7px; }
+.festival-row small { color: #64716d; margin-left: 12px; }
+.column-head { font-size: 12px; color: #626b70; margin-top: 8px; }
+.festival-row button { padding: 5px; }
+#theme-preview { width: min(620px, 94vw); border: 0; border-radius: 16px; padding: 20px; background: var(--fest-tint); }
+#theme-preview::backdrop { background: #10272566; }
+#theme-preview button.primary { background: var(--fest-dark); border-color: transparent; }
+@media (max-width: 600px) {
+  .festival-row { grid-template-columns: 30px 1fr 50px 50px 40px; gap: 4px; font-size: 12px; }
+  .festival-row small { display: block; margin: 0; }
+  .festival-row button { padding: 4px 1px; }
+}
+
+.festival-banner { display: none; }
+[data-festival] {
+  --green: var(--fest-accent);
+  --line: color-mix(in srgb, var(--fest-accent) 17%, white);
+  --soft: color-mix(in srgb, var(--fest-tint) 48%, white);
+  --silk: linear-gradient(110deg, var(--fest-dark), var(--fest-accent) 65%, var(--fest-dark));
+  accent-color: var(--fest-accent);
+}
+[data-festival] body { background: linear-gradient(var(--fest-tint), #fff 520px) fixed; }
+[data-festival] > .festival-banner, [data-festival] body > .festival-banner {
+  display: flex; flex-shrink: 0; align-items: center; gap: 16px;
+  margin: 14px var(--gutter, 0px) 0; padding: 0 24px; min-height: 68px;
+  border-radius: 14px; color: #fff8e4;
+  background: var(--art) right center / auto 100% no-repeat, var(--silk);
+  box-shadow: 0 4px 12px #28220912;
+}
+.festival-banner time { font: italic bold 38px/1 Georgia, serif; color: #ffe09b; }
+.festival-banner strong { font-size: 20px; letter-spacing: 2px; }
+.festival-banner span { font-size: 13px; letter-spacing: 1px; border-left: 1px solid #ffffff70; padding-left: 16px; }
+.festival-banner + .page-hint { margin-top: 14px; }
+#theme-preview .festival-banner span { display: none; }
+[data-festival] :is(.toolbar strong,h1,.pane-heading,.tools button,.ghost,.support,.theme-link) { color: var(--fest-dark); }
+[data-festival] :is(.pane-heading,.cover-preview,fieldset.subcard,li:hover,.tools button:hover,.ghost:hover,.support:hover) { background: var(--soft); }
+[data-festival] :is(.card,.cover-preview,.row,fieldset.subcard) { border-color: var(--line); }
+[data-festival] .card h2::before,
+[data-festival] :is(button.primary,.sync-bar,.sync-popup button:not(.ghost):enabled) {
+  background: var(--silk); border-color: var(--green); color: white;
+}
+[data-festival] :is(button.primary,.sync-popup button:not(.ghost)):enabled:hover { background: var(--fest-dark); }
+[data-festival] :is(.site,#selected-count,.platform-link,li:has(input:checked) label) { color: var(--fest-dark); }
+[data-festival] #md:focus { box-shadow: inset 3px 0 var(--fest-accent); }
+[data-festival] :is(input,select):focus { border-color: var(--green); outline-color: var(--line); }
+[data-festival] #sync:disabled { background: var(--soft); color: #626262; }
+@media (max-width: 820px) {
+  .festival-banner span { display: none; }
+}
+@media (max-width: 760px), (max-height: 700px) {
+  [data-festival] > .festival-banner, [data-festival] body > .festival-banner {
+    min-height: 46px; padding: 0 12px; gap: 10px; margin-top: 10px;
+  }
+  .festival-banner time { font-size: 26px; }
+  .festival-banner strong { font-size: 15px; letter-spacing: 1px; }
+}
+@media (max-width: 480px) {
+  [data-festival] > .festival-banner, [data-festival] body > .festival-banner { background-position: right -40px center, center; }
+}
